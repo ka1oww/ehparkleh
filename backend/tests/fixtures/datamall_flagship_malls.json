@@ -1,0 +1,16 @@
+{
+  "odata.metadata": "https://datamall2.mytransport.sg/ltaodataservice/$metadata#CarParkAvailability",
+  "value": [
+    {"CarParkID": "1", "Area": "Marina", "Development": "Suntec City", "Location": "1.29375 103.85718", "AvailableLots": 352, "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "3", "Area": "Marina", "Development": "Raffles City", "Location": "1.29382 103.85310", "AvailableLots": 118, "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "9", "Area": "Orchard", "Development": "ION Orchard", "Location": "1.30418 103.83186", "AvailableLots": 260, "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "9", "Area": "Orchard", "Development": "ION Orchard", "Location": "1.30418 103.83186", "AvailableLots": 31, "LotType": "Y", "Agency": "LTA"},
+    {"CarParkID": "11", "Area": "Orchard", "Development": "Wisma Atria", "Location": "1.30334 103.83394", "AvailableLots": 42, "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "12", "Area": "Orchard", "Development": "Paragon", "Location": "1.30373 103.83578", "AvailableLots": "75", "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "14", "Area": "Orchard", "Development": "Plaza Singapura", "Location": "1.30089 103.84506", "AvailableLots": 0, "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "23", "Area": "Harbfront", "Development": "HarbourFront Centre", "Location": "1.26464 103.82039", "AvailableLots": 205, "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "25", "Area": "JurongLakeDistrict", "Development": "JEM", "Location": "1.33325 103.74343", "AvailableLots": 388, "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "26", "Area": "JurongLakeDistrict", "Development": "IMM", "Location": "1.33473 103.74681", "AvailableLots": 512, "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "27", "Area": "JurongLakeDistrict", "Development": "JCube", "Location": "1.33328 103.74000", "AvailableLots": 96, "LotType": "C", "Agency": "LTA"}
+  ]
+}

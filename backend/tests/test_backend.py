@@ -2547,3 +2547,329 @@ async def test_empty_datamall_wait_is_bounded_and_refresh_continues(monkeypatch)
     client.release.set()
     assert await asyncio.wait_for(task, timeout=ASYNC_TEST_TIMEOUT) is True
     assert main._datamall_cache["data"]["GOOG_SUNTEC"]["lots_available"] == 352
+
+
+# ---------------------------------------------------------------------------
+# DataMall-only records: flagship malls the static dataset lacks
+# ---------------------------------------------------------------------------
+# Same documented response shape as DATAMALL_FIXTURE. The named malls are the
+# ones PR 18's probe found missing from the served dataset; positions are the
+# probe's, counts and CarParkIDs are illustrative.
+FLAGSHIP_FIXTURE = Path(__file__).parent / "fixtures" / "datamall_flagship_malls.json"
+FLAGSHIP_FEED = json.loads(FLAGSHIP_FIXTURE.read_text())
+FLAGSHIP_MALLS = [
+    "HarbourFront Centre",
+    "IMM",
+    "ION Orchard",
+    "JCube",
+    "JEM",
+    "Paragon",
+    "Plaza Singapura",
+    "Raffles City",
+    "Wisma Atria",
+]
+
+
+def _lta_row(carpark_id, development, lat, lon, lots=50):
+    return main.DatamallRow(carpark_id, "LTA", development, lat, lon, lots)
+
+
+def test_flagship_malls_are_served_from_datamall_against_the_real_dataset(loaded_cache):
+    rows = main._parse_datamall_rows(FLAGSHIP_FEED["value"])
+    joined = main.join_datamall_feed(rows, loaded_cache, main.get_restricted_areas())
+
+    # Every named mall the dataset lacks becomes a card of its own...
+    assert joined.added == FLAGSHIP_MALLS
+    assert joined.unmatched == []
+    # ...while Suntec City still joins its listed card, as in PR 18.
+    assert joined.matched == 1
+    assert joined.counts["GOOG_00112"] == {"lots_available": 352, "total_lots": None}
+
+    by_name = {record["name"]: record for record in joined.records}
+    assert sorted(by_name) == FLAGSHIP_MALLS
+    ion = by_name["ION Orchard"]
+    assert ion["id"] == "datamall_lta_9"
+    assert (ion["lat"], ion["lon"]) == (1.30418, 103.83186)
+    assert ion["category"] == "Mall" and ion["sources"] == ["datamall"]
+    assert joined.counts["datamall_lta_9"] == {"lots_available": 260, "total_lots": None}
+    # Paragon's count arrives as a numeric string; Plaza Singapura is full.
+    assert joined.counts["datamall_lta_12"]["lots_available"] == 75
+    assert joined.counts["datamall_lta_14"]["lots_available"] == 0
+    # No served id is reused.
+    listed_ids = {record["id"] for record in loaded_cache}
+    assert not listed_ids & {record["id"] for record in joined.records}
+
+
+def test_datamall_only_record_skips_a_same_named_listed_record_nearby():
+    cache = _datamall_cache()
+    # ~400 m from the Suntec record: too far for the join, near enough to be it.
+    near = _lta_row("1", "Suntec City", 1.29353 + 0.0036, 103.85803)
+    # Named like the HDB block on the same spot: an HDB record counts too.
+    hdb_twin = _lta_row("40", "Geylang Bahru Blk 69", 1.32158, 103.87047)
+    joined = main.join_datamall_feed([near, hdb_twin], cache)
+
+    assert joined.records == []
+    assert joined.counts == {}
+    assert joined.unmatched == ["Geylang Bahru Blk 69", "Suntec City"]
+
+
+def test_datamall_only_record_is_not_suppressed_by_a_different_building_beside_it():
+    # Wheelock Place's record sits ~5 m from ION's feed point. Only a shared name
+    # makes two places one, so ION still gets a card (and Wheelock no count).
+    ion = _lta_row("9", "ION Orchard", 1.30418, 103.83186, lots=260)
+    joined = main.join_datamall_feed([ion], _datamall_cache())
+
+    assert [record["id"] for record in joined.records] == ["datamall_lta_9"]
+    assert "GOOG_WHEELOCK" not in joined.counts
+
+
+def test_datamall_only_records_dedupe_within_the_feed_in_id_order():
+    rows = [
+        _lta_row("40", "Paragon", 1.30380, 103.83570, lots=9),
+        _lta_row("12", "Paragon", 1.30373, 103.83578, lots=75),
+        # A second development of the same mall under its own name stays separate.
+        _lta_row("22", "VivoCity P3", 1.26406, 103.82094),
+        _lta_row("21", "VivoCity P2", 1.26558, 103.82287),
+    ]
+    joined = main.join_datamall_feed(rows, [])
+
+    assert [record["id"] for record in joined.records] == [
+        "datamall_lta_12",
+        "datamall_lta_21",
+        "datamall_lta_22",
+    ]
+    assert joined.counts["datamall_lta_12"]["lots_available"] == 75
+    assert "datamall_lta_40" not in joined.counts
+    assert joined.unmatched == ["Paragon"]
+
+
+def test_datamall_only_records_need_a_name_a_place_and_open_land():
+    rows = [
+        _lta_row("31", "Orchard Central", None, None),
+        _lta_row("50", "", 1.30418, 103.83186),
+        # Inside Kranji Camp (see test_restricted_areas_excludes_...).
+        _lta_row("60", "Camp Mall", 1.4041301, 103.7416159),
+        # URA rows never become records: they join by code or not at all.
+        main.DatamallRow("A9999", "URA", "SOME URA PLACE", 1.30, 103.83, 5),
+    ]
+    joined = main.join_datamall_feed(rows, [], restricted.load_restricted_areas())
+
+    assert joined.records == []
+    assert joined.counts == {}
+    assert joined.unmatched == ["50", "Camp Mall", "Orchard Central"]
+
+
+def test_match_datamall_rows_is_unchanged_by_the_new_records():
+    # PR 18's contract: unmatched lists every mall row that joined no listed
+    # record, whether or not it is now served as a card of its own.
+    rows = main._parse_datamall_rows(DATAMALL_FEED["value"])
+    counts, unmatched = main.match_datamall_rows(rows, _datamall_cache())
+    assert set(counts) == {"ura_A0007", "GOOG_SUNTEC", "GOOG_VIVO3"}
+    assert unmatched == ["ION Orchard", "Orchard Central"]
+
+
+def _flagship_snapshot():
+    rows = main._parse_datamall_rows(FLAGSHIP_FEED["value"])
+    joined = main.join_datamall_feed(rows, _datamall_cache())
+    return joined
+
+
+def test_filter_serves_datamall_only_records_with_their_counts(monkeypatch):
+    monkeypatch.setattr(main, "_carpark_cache", _datamall_cache())
+    joined = _flagship_snapshot()
+    orchard = (1.30418, 103.83186)
+
+    out = {
+        c.name: c
+        for c in main.filter_carparks(
+            *orchard, radius=2000, availability={},
+            datamall_availability=joined.counts, datamall_records=joined.records,
+        )
+    }
+    assert {"ION Orchard", "Wisma Atria", "Paragon", "Plaza Singapura"} <= set(out)
+    ion = out["ION Orchard"]
+    assert (ion.id, ion.lots_available, ion.total_lots) == ("datamall_lta_9", 260, None)
+    assert ion.distance_m == 0
+    assert ion.category == "Mall" and ion.sources == ["datamall"]
+    # Nothing in the feed says what it costs: the rate stays unknown.
+    assert ion.rate.known is False and ion.free_parking_info is None
+    # Listed cards are still there, unchanged.
+    assert out["Wheelock Place Carpark"].lots_available is None
+
+    # The same filters apply: a full mall goes under has_lots, a non-Mall
+    # category hides them all, EV-only hides them (no EV data).
+    has_lots = main.filter_carparks(
+        *orchard, radius=2000, availability={}, has_lots=True,
+        datamall_availability=joined.counts, datamall_records=joined.records,
+    )
+    assert "Plaza Singapura" not in {c.name for c in has_lots}
+    assert "ION Orchard" in {c.name for c in has_lots}
+    for kwargs in ({"category": "Street"}, {"has_ev": True}, {"free_sun_ph": True}):
+        filtered = main.filter_carparks(
+            *orchard, radius=2000, availability={},
+            datamall_availability=joined.counts, datamall_records=joined.records, **kwargs,
+        )
+        assert not any(c.id.startswith("datamall_lta_") for c in filtered)
+
+
+def test_filter_without_datamall_records_is_todays_result(monkeypatch):
+    monkeypatch.setattr(main, "_carpark_cache", _datamall_cache())
+    before = main.filter_carparks(1.30418, 103.83186, radius=2000, availability={})
+    assert not any(c.id.startswith("datamall_lta_") for c in before)
+    assert [c.id for c in before] == [
+        c.id
+        for c in main.filter_carparks(
+            1.30418, 103.83186, radius=2000, availability={},
+            datamall_availability={}, datamall_records=[],
+        )
+    ]
+
+
+def test_records_are_served_only_with_a_count_from_the_same_search(monkeypatch):
+    joined = _flagship_snapshot()
+    monkeypatch.setattr(
+        main, "_datamall_cache",
+        {"data": joined.counts, "fetched_at": time.monotonic(), "records": joined.records},
+    )
+    assert [r["id"] for r in main._datamall_records_with_counts(joined.counts)] == [
+        r["id"] for r in joined.records
+    ]
+    # Counts from an older snapshot that lacks a newer record's id: that record
+    # waits for the next search rather than showing with no count.
+    older = {k: v for k, v in joined.counts.items() if k != "datamall_lta_9"}
+    assert "datamall_lta_9" not in {
+        r["id"] for r in main._datamall_records_with_counts(older)
+    }
+    # No feed, no records.
+    assert main._datamall_records_with_counts({}) == []
+
+
+async def _search(lat, lon, radius=800):
+    return await asyncio.wait_for(
+        main.get_carparks(
+            response=main.Response(),
+            lat=lat,
+            lon=lon,
+            radius=radius,
+            category=None,
+            free_sun_ph=False,
+            has_lots=False,
+            has_ev=False,
+            has_carwash=False,
+        ),
+        timeout=ASYNC_TEST_TIMEOUT,
+    )
+
+
+def _stub_other_feeds(monkeypatch):
+    async def no_hdb(*, timing, **_kwargs):
+        timing.state = "hit"
+        return {}
+
+    async def no_ev(*, timing, **_kwargs):
+        timing.state = "disabled"
+        return {}
+
+    monkeypatch.setattr(main, "get_availability", no_hdb)
+    monkeypatch.setattr(main, "get_ev_availability", no_ev)
+
+
+@pytest.mark.asyncio
+async def test_search_serves_flagship_malls_after_a_datamall_refresh(monkeypatch, caplog):
+    monkeypatch.setattr(main, "LTA_DATAMALL_KEY", "test-key")
+    monkeypatch.setattr(main, "_carpark_cache", _datamall_cache())
+    monkeypatch.setattr(main, "_datamall_unmatched_logged", None)
+    monkeypatch.setattr(main, "_datamall_added_logged", None)
+    _stub_other_feeds(monkeypatch)
+    client = _DatamallPagesClient([FLAGSHIP_FEED["value"]])
+
+    caplog.set_level("INFO", logger=main.logger.name)
+    assert await asyncio.wait_for(
+        main._refresh_datamall(client=client), timeout=ASYNC_TEST_TIMEOUT
+    ) is True
+
+    jurong = {c.name: c for c in await _search(1.33337, 103.74318, radius=1000)}
+    assert {"JEM", "IMM", "JCube"} <= set(jurong)
+    assert jurong["JEM"].lots_available == 388
+    harbourfront = {c.name for c in await _search(1.26464, 103.82039, radius=300)}
+    assert "HarbourFront Centre" in harbourfront
+
+    # The Render log lines that confirm live coverage after deploy.
+    messages = [r.getMessage() for r in caplog.records]
+    refresh = next(m for m in messages if "upstream_refresh phase=datamall result=success" in m)
+    assert "lta_rows=10 matched=1 lta_unmatched=0 lta_added=9" in refresh
+    added_line = next(m for m in messages if m.startswith("datamall_lta_added developments="))
+    assert added_line == "datamall_lta_added developments=" + "; ".join(FLAGSHIP_MALLS)
+    assert not any(m.startswith("datamall_lta_unmatched") for m in messages)
+
+
+@pytest.mark.asyncio
+async def test_search_without_a_datamall_key_serves_only_listed_records(monkeypatch):
+    monkeypatch.setattr(main, "LTA_DATAMALL_KEY", "")
+    monkeypatch.setattr(main, "_carpark_cache", _datamall_cache())
+    _stub_other_feeds(monkeypatch)
+
+    results = await _search(1.30418, 103.83186, radius=2000)
+    assert results and not any(c.id.startswith("datamall_lta_") for c in results)
+    assert main._datamall_cache["data"] is None
+
+
+@pytest.mark.asyncio
+async def test_search_when_the_first_datamall_refresh_fails_serves_only_listed_records(
+    monkeypatch,
+):
+    monkeypatch.setattr(main, "LTA_DATAMALL_KEY", "test-key")
+    monkeypatch.setattr(main, "_carpark_cache", _datamall_cache())
+    _stub_other_feeds(monkeypatch)
+    main._datamall_refresh_task = None
+    client = _DatamallPagesClient([], fail=True)
+    monkeypatch.setattr(main, "_upstream_client", client)
+
+    results = await _search(1.30418, 103.83186, radius=2000)
+    assert results and not any(c.id.startswith("datamall_lta_") for c in results)
+    assert main._datamall_cache["data"] is None
+
+
+@pytest.mark.asyncio
+async def test_failed_datamall_refresh_keeps_serving_last_good_mall_records(monkeypatch):
+    monkeypatch.setattr(main, "LTA_DATAMALL_KEY", "test-key")
+    monkeypatch.setattr(main, "_carpark_cache", _datamall_cache())
+    _stub_other_feeds(monkeypatch)
+    joined = _flagship_snapshot()
+    old_cache = {
+        "data": joined.counts,
+        "records": joined.records,
+        "fetched_at": time.monotonic() - main.DATAMALL_AVAILABILITY_TTL_SECONDS - 1,
+        "fresh_until": time.time() - 1,
+    }
+    main._datamall_cache = old_cache
+    client = _DatamallPagesClient([], fail=True)
+    monkeypatch.setattr(main, "_upstream_client", client)
+
+    results = {c.name: c for c in await _search(1.30418, 103.83186, radius=300)}
+    assert results["ION Orchard"].lots_available == 260
+    # The background refresh fails; the last-good snapshot, records and all, stays.
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert client.calls and main._datamall_refresh_task is None
+    assert main._datamall_cache is old_cache
+    again = {c.name: c for c in await _search(1.30418, 103.83186, radius=300)}
+    assert again["ION Orchard"].lots_available == 260
+
+
+def test_osm_overlay_dedups_against_datamall_only_records(monkeypatch):
+    monkeypatch.setattr(main, "_carpark_cache", _datamall_cache())
+    joined = _flagship_snapshot()
+    # An OSM pin on JEM's feed point; nothing listed is near it.
+    jem_pin = (1.33325, 103.74343)
+    assert main.served_near([jem_pin], main.OSM_DEDUP_M) == []
+    assert main.merges_with_served(*jem_pin) is False
+
+    monkeypatch.setattr(
+        main, "_datamall_cache",
+        {"data": joined.counts, "fetched_at": time.monotonic(), "records": joined.records},
+    )
+    near = main.served_near([jem_pin], main.OSM_DEDUP_M)
+    assert [record["name"] for record in near] == ["JEM"]
+    assert main.merges_with_served(*jem_pin) is True
+    assert main.merges_with_served(*jem_pin, candidates=near) is True

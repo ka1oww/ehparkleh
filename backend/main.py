@@ -105,6 +105,17 @@ DATAMALL_EMPTY_WAIT_SECONDS = float(os.getenv("DATAMALL_EMPTY_WAIT_SECONDS", "4"
 # large development. A name match is always required as well (see
 # match_datamall_rows), so this radius only bounds how far apart they may be.
 MALL_MATCH_RADIUS_M = 300.0
+# An LTA development that joins no served record is served as a record of its
+# own (ION Orchard, Paragon, JEM and other flagship malls the static dataset
+# lacks), unless a served record of the same name already sits within this
+# distance: then it is that record under another entrance, and a second card
+# would show one mall twice. Wider than the join radius on purpose, as a
+# duplicate card is worse than a mall left without one.
+DATAMALL_DEDUP_RADIUS_M = 500.0
+# Served ids of DataMall-only records. LTA's CarParkID is stable per development,
+# so a card keeps its id from one refresh to the next. No dataset id uses this
+# prefix.
+DATAMALL_RECORD_ID_PREFIX = "datamall_lta_"
 
 # Input bounds. Rejecting coordinates outside Singapore (and capping radius) also
 # keeps inf/nan out of the distance math and the Overpass query, and stops an
@@ -321,6 +332,15 @@ _M_PER_DEG_LAT = 111_195.0
 _M_PER_DEG_LON_EQ = 111_320.0
 
 
+def _served_records() -> list[dict]:
+    """Every record a search can return: the static dataset, then the malls the
+    last DataMall snapshot serves as records of their own (see
+    datamall_only_records). The OSM overlay dedups against both, so a mall pin
+    is not shown again beside its DataMall card."""
+    extra = _datamall_cache.get("records") or []
+    return _carpark_cache + extra if extra else _carpark_cache
+
+
 def served_near(points: list[tuple[float, float]], margin_m: float) -> list[dict]:
     """Served records that could sit within margin_m of any of `points`.
 
@@ -332,6 +352,7 @@ def served_near(points: list[tuple[float, float]], margin_m: float) -> list[dict
     """
     if not _carpark_cache or not points:
         return []
+    records = _served_records()
     lats = [p[0] for p in points]
     lons = [p[1] for p in points]
     lat_min, lat_max = min(lats), max(lats)
@@ -343,7 +364,7 @@ def served_near(points: list[tuple[float, float]], margin_m: float) -> list[dict
     lon_min, lon_max = lon_min - d_lon, lon_max + d_lon
     return [
         cp
-        for cp in _carpark_cache
+        for cp in records
         if lat_min <= cp["lat"] <= lat_max and lon_min <= cp["lon"] <= lon_max
     ]
 
@@ -362,9 +383,9 @@ def merges_with_served(
 
     `candidates` is the served subset a caller has already narrowed down for a
     batch of pins (see served_near); it must contain every served record within
-    OSM_DEDUP_M of (lat, lon). Omitted, the whole dataset is scanned.
+    OSM_DEDUP_M of (lat, lon). Omitted, every served record is scanned.
     """
-    records = _carpark_cache if candidates is None else candidates
+    records = _served_records() if candidates is None else candidates
     if not records:
         return False
     return any(
@@ -802,13 +823,16 @@ async def get_ev_availability(
 # LTA DataMall Carpark Availability: URA and major-mall counts
 # ---------------------------------------------------------------------------
 # The published snapshot is already joined to served records:
-# {served carpark id: {"lots_available": int, "total_lots": int | None}}.
+# {served carpark id: {"lots_available": int, "total_lots": int | None}}, and
+# under "records" it carries the malls served as records of their own (see
+# datamall_only_records), published with their counts in one swap.
 # Joining once per refresh keeps the matcher off the per-search path.
 _datamall_cache: dict = {"data": None, "fetched_at": 0.0}
 _datamall_refresh_task: Optional[asyncio.Task[bool]] = None
-# The unmatched LTA development names last logged, so the log line repeats
-# only when that set changes instead of once a minute.
+# The unmatched and added LTA development names last logged, so each log line
+# repeats only when its set changes instead of once a minute.
 _datamall_unmatched_logged: Optional[frozenset] = None
+_datamall_added_logged: Optional[frozenset] = None
 
 
 @dataclass(frozen=True)
@@ -927,7 +951,28 @@ def _names_match(development: str, record: dict) -> bool:
 def match_datamall_rows(
     rows: list[DatamallRow], records: list[dict]
 ) -> tuple[dict, list[str]]:
-    """Join feed rows to served records; return (counts by record id, unmatched).
+    """Join feed rows to listed records; return (counts by record id, unmatched).
+
+    The unmatched LTA development names are every mall row that joined no
+    listed record; join_datamall_feed serves the ones it can as records of
+    their own.
+    """
+    out, lta_rows, matched_rows = _join_datamall_rows(rows, records)
+    unmatched = sorted(
+        row.development or row.carpark_id
+        for row_id, row in lta_rows.items()
+        if row_id not in matched_rows
+    )
+    return out, unmatched
+
+
+def _join_datamall_rows(
+    rows: list[DatamallRow], records: list[dict]
+) -> tuple[dict, dict[str, DatamallRow], set[str]]:
+    """Join feed rows to listed records.
+
+    Returns (counts by record id, the LTA rows by CarParkID, the CarParkIDs of
+    the LTA rows that joined a record).
 
     URA rows join by code: a URA CarParkID is the same parking-place code the
     dataset keeps as a URA record's availability_key, and the denominator is
@@ -939,9 +984,6 @@ def match_datamall_rows(
     those already have their own feed. The join is one-to-one, closest pairs
     first, so one development never lights up two cards and one card never takes
     two developments' counts. The mall feed has no total, so total_lots is None.
-
-    Returns the unmatched LTA development names too, so production logs show
-    which malls the feed carries that the dataset cannot place.
     """
     out: dict = {}
     ura_by_code = {
@@ -992,12 +1034,134 @@ def match_datamall_rows(
             "lots_available": lta_rows[row_id].lots_available,
             "total_lots": None,
         }
-    unmatched = sorted(
-        row.development or row.carpark_id
-        for row_id, row in lta_rows.items()
-        if row_id not in matched_rows
+    return out, lta_rows, matched_rows
+
+
+def _feed_id_order(carpark_id: str) -> tuple[int, int, str]:
+    """Sort key for CarParkIDs: numeric ones ("2" before "10") first."""
+    if carpark_id.isdigit():
+        return (0, int(carpark_id), "")
+    return (1, 0, carpark_id)
+
+
+def _same_place_named(row: DatamallRow, records: list[dict]) -> Optional[dict]:
+    """A record within DATAMALL_DEDUP_RADIUS_M of the row that shares its name."""
+    d_lat = DATAMALL_DEDUP_RADIUS_M / _M_PER_DEG_LAT
+    d_lon = DATAMALL_DEDUP_RADIUS_M / (
+        _M_PER_DEG_LON_EQ * math.cos(math.radians(SG_LAT_MAX))
     )
-    return out, unmatched
+    for cp in records:
+        if abs(cp["lat"] - row.lat) > d_lat or abs(cp["lon"] - row.lon) > d_lon:
+            continue
+        if haversine(
+            row.lat, row.lon, cp["lat"], cp["lon"]
+        ) <= DATAMALL_DEDUP_RADIUS_M and _names_match(row.development, cp):
+            return cp
+    return None
+
+
+def datamall_only_records(
+    rows: list[DatamallRow], records: list[dict], restricted_areas=None
+) -> list[dict]:
+    """Serve LTA developments that joined no listed record as records of their own.
+
+    `rows` are the LTA rows the join left over. A row becomes a record when it
+    has a name and a position, is outside restricted land, and no listed record
+    (of any source, HDB and URA included) nor an earlier row of this feed has
+    its name within DATAMALL_DEDUP_RADIUS_M: one physical mall is one card.
+    Rows are taken in CarParkID order, so which of two same-named rows wins is
+    stable from one refresh to the next.
+
+    The record carries only what the feed knows: name, place and the agency's
+    own category for this set of developments. No rate, free-parking window,
+    EV or car-wash data exists for it, so those stay unknown. Its live count is
+    joined by id like any other DataMall count.
+    """
+    added: list[dict] = []
+    for row in sorted(rows, key=lambda r: _feed_id_order(r.carpark_id)):
+        if row.agency != "LTA" or not row.development:
+            continue
+        if row.lat is None or row.lon is None:
+            continue
+        if restricted_areas is not None and restricted_areas.contains(row.lat, row.lon):
+            continue
+        if _same_place_named(row, records) or _same_place_named(row, added):
+            continue
+        added.append(
+            {
+                "id": f"{DATAMALL_RECORD_ID_PREFIX}{row.carpark_id}",
+                "name": row.development,
+                "address": row.development,
+                "lat": row.lat,
+                "lon": row.lon,
+                "type": None,
+                # LTA publishes this set as "major shopping malls and
+                # developments"; the public filter's nearest value is Mall.
+                "category": "Mall",
+                "rates": None,
+                "free_parking_info": None,
+                # Not an HDB carpark number: the data.gov.sg feed never keys it.
+                "availability_key": None,
+                "sources": ["datamall"],
+                "google_name": None,
+                "ura_car_lots": None,
+                "ev": False,
+                "ev_cp_ids": [],
+                "ev_total": None,
+                "ev_operators": [],
+                "ev_max_power_kw": None,
+                "carwash": False,
+                "carwash_operator": None,
+            }
+        )
+    return added
+
+
+@dataclass(frozen=True)
+class DatamallJoin:
+    """One feed snapshot joined to the served set.
+
+    counts: live counts by served id, DataMall-only records included.
+    records: the DataMall-only records (see datamall_only_records).
+    matched: how many listed records took a DataMall count, URA and malls.
+    unmatched: LTA developments that still have no card: no position,
+        restricted land, or a same-named listed record nearby that the
+        one-to-one join had already given another row.
+    added: LTA developments now served as records of their own.
+    """
+
+    counts: dict
+    records: list[dict]
+    matched: int
+    unmatched: list[str]
+    added: list[str]
+
+
+def join_datamall_feed(
+    rows: list[DatamallRow], records: list[dict], restricted_areas=None
+) -> DatamallJoin:
+    """Join a parsed feed to the listed records, then serve the malls left over."""
+    counts, lta_rows, matched_rows = _join_datamall_rows(rows, records)
+    matched = len(counts)
+    leftover = [row for row_id, row in lta_rows.items() if row_id not in matched_rows]
+    new_records = datamall_only_records(leftover, records, restricted_areas)
+    served_ids = {rec["id"] for rec in new_records}
+    added: list[str] = []
+    unmatched: list[str] = []
+    for row in leftover:
+        record_id = f"{DATAMALL_RECORD_ID_PREFIX}{row.carpark_id}"
+        if record_id in served_ids:
+            counts[record_id] = {"lots_available": row.lots_available, "total_lots": None}
+            added.append(row.development)
+        else:
+            unmatched.append(row.development or row.carpark_id)
+    return DatamallJoin(
+        counts=counts,
+        records=new_records,
+        matched=matched,
+        unmatched=sorted(unmatched),
+        added=sorted(added),
+    )
 
 
 async def _fetch_datamall_rows(upstream: httpx.AsyncClient) -> list:
@@ -1021,31 +1185,45 @@ async def _fetch_datamall_rows(upstream: httpx.AsyncClient) -> list:
 
 async def _refresh_datamall(client: Optional[httpx.AsyncClient] = None) -> bool:
     """Fetch, join and atomically publish a new DataMall carpark snapshot."""
-    global _datamall_cache, _datamall_unmatched_logged
+    global _datamall_cache, _datamall_unmatched_logged, _datamall_added_logged
 
     started = time.perf_counter()
     retained_snapshot = _datamall_cache["data"] is not None
     try:
         upstream = _active_upstream_client(client)
         rows = _parse_datamall_rows(await _fetch_datamall_rows(upstream))
-        counts, unmatched = match_datamall_rows(rows, _carpark_cache)
-        _datamall_cache = _live_feed_snapshot(counts, DATAMALL_AVAILABILITY_TTL_SECONDS)
+        joined = join_datamall_feed(rows, _carpark_cache, get_restricted_areas())
+        _datamall_cache = {
+            **_live_feed_snapshot(joined.counts, DATAMALL_AVAILABILITY_TTL_SECONDS),
+            "records": joined.records,
+        }
         lta_rows = sum(1 for row in rows if row.agency == "LTA")
+        # matched: listed records given a count. lta_added: malls served as
+        # records of their own. lta_unmatched: mall rows still without a card.
         logger.info(
             "upstream_refresh phase=datamall result=success duration_ms=%.1f "
-            "ura_rows=%d lta_rows=%d matched=%d lta_unmatched=%d boot_id=%s",
+            "ura_rows=%d lta_rows=%d matched=%d lta_unmatched=%d lta_added=%d "
+            "boot_id=%s",
             (time.perf_counter() - started) * 1000,
             len(rows) - lta_rows,
             lta_rows,
-            len(counts),
-            len(unmatched),
+            joined.matched,
+            len(joined.unmatched),
+            len(joined.added),
             PROCESS_BOOT_ID,
         )
-        unmatched_set = frozenset(unmatched)
+        unmatched_set = frozenset(joined.unmatched)
         if unmatched_set != _datamall_unmatched_logged:
             _datamall_unmatched_logged = unmatched_set
-            if unmatched:
-                logger.info("datamall_lta_unmatched developments=%s", "; ".join(unmatched))
+            if joined.unmatched:
+                logger.info(
+                    "datamall_lta_unmatched developments=%s", "; ".join(joined.unmatched)
+                )
+        added_set = frozenset(joined.added)
+        if added_set != _datamall_added_logged:
+            _datamall_added_logged = added_set
+            if joined.added:
+                logger.info("datamall_lta_added developments=%s", "; ".join(joined.added))
         return True
     except asyncio.CancelledError:
         logger.info(
@@ -1291,6 +1469,7 @@ def filter_carparks(
     ev_availability: Optional[dict] = None,
     has_carwash: bool = False,
     datamall_availability: Optional[dict] = None,
+    datamall_records: Optional[list[dict]] = None,
 ) -> list[Carpark]:
     """Server-side spatial + category + flag filtering. Pure, so it is testable.
 
@@ -1298,11 +1477,14 @@ def filter_carparks(
     wins wherever it has a count. `datamall_availability` is the DataMall URA and
     mall join, keyed by served carpark id, and fills only carparks the HDB feed
     has no count for. A carpark in neither keeps a null count.
+    `datamall_records` are the malls DataMall serves as records of their own,
+    searched after the static dataset under the same filters.
     """
     ev_availability = ev_availability or {}
     datamall_availability = datamall_availability or {}
+    records = _carpark_cache + datamall_records if datamall_records else _carpark_cache
     results: list[Carpark] = []
-    for cp in _carpark_cache:
+    for cp in records:
         dist = haversine(lat, lon, cp["lat"], cp["lon"])
         if dist > radius:
             continue
@@ -1379,6 +1561,24 @@ def filter_carparks(
     return results
 
 
+def _datamall_records_with_counts(datamall_availability: dict) -> list[dict]:
+    """The DataMall-only records whose count this search is serving.
+
+    A refresh can land between reading the counts and reading the records, so
+    the two may come from adjacent snapshots. Keeping only records the counts
+    cover means a DataMall-only mall is never shown without its live count;
+    one missed by the race returns on the next search. With no feed (no key,
+    failure before a first snapshot) the counts are empty and so is this.
+    """
+    if not datamall_availability:
+        return []
+    return [
+        record
+        for record in _datamall_cache.get("records") or []
+        if record["id"] in datamall_availability
+    ]
+
+
 @app.get("/api/carparks", response_model=list[Carpark])
 async def get_carparks(
     response: Response,
@@ -1424,6 +1624,7 @@ async def get_carparks(
         ev_availability=ev_availability,
         has_carwash=has_carwash,
         datamall_availability=datamall_availability,
+        datamall_records=_datamall_records_with_counts(datamall_availability),
     )
     filter_ms = (time.perf_counter() - filter_started) * 1000
     total_ms = (time.perf_counter() - request_started) * 1000
