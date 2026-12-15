@@ -1,0 +1,14 @@
+{
+  "odata.metadata": "https://datamall2.mytransport.sg/ltaodataservice/$metadata#CarParkAvailability",
+  "value": [
+    {"CarParkID": "1", "Area": "Marina", "Development": "Suntec City", "Location": "1.29375 103.85718", "AvailableLots": 352, "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "A0007", "Area": "", "Development": "ANGULLIA PARK OFF STREET", "Location": "1.305328 103.82957", "AvailableLots": 0, "LotType": "Y", "Agency": "URA"},
+    {"CarParkID": "KB7", "Area": "", "Development": "BLK 69 GEYLANG BAHRU", "Location": "1.32158 103.87047", "AvailableLots": 18, "LotType": "C", "Agency": "HDB"},
+    {"CarParkID": "A0007", "Area": "", "Development": "ANGULLIA PARK OFF STREET", "Location": "1.305328 103.82957", "AvailableLots": 41, "LotType": "C", "Agency": "URA"},
+    {"CarParkID": "22", "Area": "Harbfront", "Development": "VivoCity P3", "Location": "1.26406 103.82094", "AvailableLots": "87", "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "22", "Area": "Harbfront", "Development": "VivoCity P3", "Location": "1.26406 103.82094", "AvailableLots": 12, "LotType": "Y", "Agency": "LTA"},
+    {"CarParkID": "30", "Area": "Orchard", "Development": "ION Orchard", "Location": "1.30418 103.83186", "AvailableLots": 260, "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "31", "Area": "Orchard", "Development": "Orchard Central", "Location": "", "AvailableLots": 140, "LotType": "C", "Agency": "LTA"},
+    {"CarParkID": "32", "Area": "Orchard", "Development": "Ngee Ann City", "Location": "1.30251 103.83481", "AvailableLots": "", "LotType": "C", "Agency": "LTA"}
+  ]
+}

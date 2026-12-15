@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import { getAvailability, type AvailState } from '@/availability'
+import { getAvailability, lotsAvailableText, type AvailState } from '@/availability'
 import { formatLotCount, AVAIL_TEXT, LED_TEXT } from '@/lots'
 import { formatStaleCount } from '@/stale'
 
@@ -46,7 +46,7 @@ export function AvailabilityChip({
   const ariaLabel =
     a.state === 'nodata'
       ? 'No live lot data'
-      : `${a.available} of ${a.total} lots available, ${a.label}${stale ? ', saved count' : ''}`
+      : `${lotsAvailableText(a)}, ${a.label}${stale ? ', saved count' : ''}`
 
   const label = showLabel && (
     <span className="text-xs font-semibold text-muted-foreground">

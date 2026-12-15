@@ -40,7 +40,11 @@ async def reset_live_caches():
     async def cancel_refreshes():
         tasks = [
             task
-            for task in (main._avail_refresh_task, main._ev_refresh_task)
+            for task in (
+                main._avail_refresh_task,
+                main._ev_refresh_task,
+                main._datamall_refresh_task,
+            )
             if task is not None and not task.done()
         ]
         for task in tasks:
@@ -51,12 +55,15 @@ async def reset_live_caches():
     await cancel_refreshes()
     main._avail_refresh_task = None
     main._ev_refresh_task = None
+    main._datamall_refresh_task = None
     main._avail_cache = {"data": None, "fetched_at": 0.0}
     main._ev_avail_cache = {"data": None, "fetched_at": 0.0}
+    main._datamall_cache = {"data": None, "fetched_at": 0.0}
     yield
     await cancel_refreshes()
     main._avail_refresh_task = None
     main._ev_refresh_task = None
+    main._datamall_refresh_task = None
 
 
 # ---------------------------------------------------------------------------
@@ -200,8 +207,9 @@ def test_has_lots_filtering(monkeypatch):
 
 
 def test_has_lots_passes_uncounted_carparks_and_drops_known_zero(monkeypatch):
-    """The live feed covers HDB/LTA carparks only: 1,581 of 3,566 served records
-    -- every URA street carpark among them -- can never appear in it. Uncounted
+    """The data.gov.sg feed covers HDB carparks only: 1,581 of 3,566 served
+    records -- every URA street carpark among them -- can never appear in it,
+    and DataMall reaches only some URA places and malls. Uncounted
     is not full (13 of the 14 dropped at Jurong East MRT had unknown counts, not
     zeros), so unknown passes the filter; a known 0 still goes."""
     monkeypatch.setattr(main, "_carpark_cache", _build_cache())
@@ -582,6 +590,8 @@ class _IndependentFeedsClient:
             if self.failing_phase == "ev":
                 raise RuntimeError("ev failed")
             return _FakeResponse(EV_META)
+        if url.startswith(main.DATAMALL_CARPARK_URL):
+            return _FakeResponse(DATAMALL_FEED)
         return _FakeResponse(EV_FEED)
 
 
@@ -614,24 +624,30 @@ async def test_cache_priming_is_non_blocking_and_single_flight(monkeypatch):
     first = main.prime_live_feed_caches(trigger="test", client=client)
     availability_task = main._avail_refresh_task
     ev_task = main._ev_refresh_task
+    datamall_task = main._datamall_refresh_task
     second = main.prime_live_feed_caches(trigger="test", client=client)
 
-    assert first == {"availability": "empty", "ev": "empty"}
+    assert first == {"availability": "empty", "ev": "empty", "datamall": "empty"}
     assert second == first
     assert main._avail_refresh_task is availability_task
     assert main._ev_refresh_task is ev_task
+    assert main._datamall_refresh_task is datamall_task
     assert availability_task is not None and ev_task is not None
+    assert datamall_task is not None
 
     assert await asyncio.wait_for(availability_task, timeout=ASYNC_TEST_TIMEOUT) is True
     assert await asyncio.wait_for(ev_task, timeout=ASYNC_TEST_TIMEOUT) is True
+    assert await asyncio.wait_for(datamall_task, timeout=ASYNC_TEST_TIMEOUT) is True
     await asyncio.sleep(0)
 
     assert main.prime_live_feed_caches(trigger="test", client=client) == {
         "availability": "hit",
         "ev": "hit",
+        "datamall": "hit",
     }
     assert main._avail_refresh_task is None
     assert main._ev_refresh_task is None
+    assert main._datamall_refresh_task is None
 
 
 @pytest.mark.asyncio
@@ -672,7 +688,7 @@ async def test_carparks_fetches_feeds_concurrently_and_exposes_timing(monkeypatc
 
     async def fake_feed(name, timing, result):
         started.add(name)
-        if len(started) == 2:
+        if len(started) == 3:
             both_started.set()
         await asyncio.wait_for(both_started.wait(), timeout=ASYNC_TEST_TIMEOUT)
         timing.state = "stale"
@@ -687,8 +703,12 @@ async def test_carparks_fetches_feeds_concurrently_and_exposes_timing(monkeypatc
     async def fake_ev(*, timing, **_kwargs):
         return await fake_feed("ev", timing, {})
 
+    async def fake_datamall(*, timing, **_kwargs):
+        return await fake_feed("datamall", timing, {})
+
     monkeypatch.setattr(main, "get_availability", fake_availability)
     monkeypatch.setattr(main, "get_ev_availability", fake_ev)
+    monkeypatch.setattr(main, "get_datamall_availability", fake_datamall)
     response = main.Response()
 
     results = await asyncio.wait_for(
@@ -707,7 +727,7 @@ async def test_carparks_fetches_feeds_concurrently_and_exposes_timing(monkeypatc
     )
 
     assert len(results) == 2
-    assert started == {"availability", "ev"}
+    assert started == {"availability", "ev", "datamall"}
     server_timing = response.headers["server-timing"]
     assert (
         "process_uptime;dur=" in server_timing
@@ -715,11 +735,13 @@ async def test_carparks_fetches_feeds_concurrently_and_exposes_timing(monkeypatc
     )
     assert 'availability;dur=0.4;desc="stale:background-scheduled"' in server_timing
     assert 'ev;dur=0.4;desc="stale:background-scheduled"' in server_timing
+    assert 'datamall;dur=0.4;desc="stale:background-scheduled"' in server_timing
     assert "local_filter;dur=" in server_timing
     assert "total;dur=" in server_timing
     assert response.headers["timing-allow-origin"] == "*"
     assert response.headers["x-ehparkleh-availability-state"] == "stale"
     assert response.headers["x-ehparkleh-ev-state"] == "stale"
+    assert response.headers["x-ehparkleh-datamall-state"] == "stale"
     expected_fresh_until = datetime.fromtimestamp(fresh_until, timezone.utc).isoformat()
     assert response.headers["x-ehparkleh-availability-fresh-until"] == expected_fresh_until
     assert response.headers["x-ehparkleh-ev-fresh-until"] == expected_fresh_until
@@ -2237,3 +2259,291 @@ def test_snapshot_element_skips_unusable_records():
         "parking_type": None,
         "capacity": None,
     }
+
+
+# ---------------------------------------------------------------------------
+# LTA DataMall Carpark Availability: URA and mall counts
+# ---------------------------------------------------------------------------
+# The fixture follows the response shape in the LTA DataMall API User Guide
+# v6.11, section 2.12 (CarParkAvailabilityv2). Its first three rows are the
+# guide's own LTA, URA and HDB samples; the rest are illustrative values in the
+# same shape (the live feed needs the production AccountKey, which is not
+# available outside Render).
+DATAMALL_FIXTURE = Path(__file__).parent / "fixtures" / "datamall_carpark_availability_v2.json"
+DATAMALL_FEED = json.loads(DATAMALL_FIXTURE.read_text())
+
+
+def _datamall_cache():
+    """Served records shaped as load_carpark_records() leaves them."""
+
+    def record(rid, name, lat, lon, sources, *, key=None, google_name=None, ura_car_lots=None):
+        return {
+            "id": rid,
+            "name": name,
+            "address": name,
+            "lat": lat,
+            "lon": lon,
+            "type": None,
+            "category": "Mall",
+            "rates": None,
+            "free_parking_info": None,
+            "availability_key": key,
+            "sources": sources,
+            "google_name": google_name,
+            "ura_car_lots": ura_car_lots,
+        }
+
+    return [
+        # ~100 m from the Suntec City feed point, same name.
+        record("GOOG_SUNTEC", "Suntec City Carpark A", 1.29353, 103.85803, ["google", "lta"]),
+        # Same building, the HDB number the data.gov.sg feed keys on.
+        record("KB7", "BLK 69 GEYLANG BAHRU", 1.32158, 103.87047, ["hdb"], key="KB7"),
+        # A URA place whose code the URA feed row carries.
+        record(
+            "ura_A0007", "Angullia Park", 1.305328, 103.82957, ["ura"],
+            key="A0007", ura_car_lots=60,
+        ),
+        # Feed says "VivoCity P3"; the record spells it with a space.
+        record("GOOG_VIVO3", "Vivo City P3 Carpark", 1.26410, 103.82100, ["google"]),
+        # A different building right beside ION's feed point: no name match.
+        record("GOOG_WHEELOCK", "Wheelock Place Carpark", 1.30420, 103.83190, ["google"]),
+    ]
+
+
+def test_datamall_parse_keeps_ura_and_lta_car_rows_only():
+    rows = main._parse_datamall_rows(DATAMALL_FEED["value"])
+    keys = [(r.agency, r.carpark_id, r.lots_available) for r in rows]
+    # HDB (data.gov.sg owns HDB), motorcycle rows, and a blank count are dropped.
+    assert keys == [
+        ("LTA", "1", 352),
+        ("URA", "A0007", 41),
+        ("LTA", "22", 87),  # AvailableLots as a numeric string still parses
+        ("LTA", "30", 260),
+        ("LTA", "31", 140),
+    ]
+    suntec = rows[0]
+    assert (suntec.development, suntec.lat, suntec.lon) == ("Suntec City", 1.29375, 103.85718)
+    # A blank Location parses to no position rather than failing the row.
+    orchard_central = rows[-1]
+    assert (orchard_central.lat, orchard_central.lon) == (None, None)
+
+
+def test_datamall_parse_skips_malformed_rows():
+    rows = main._parse_datamall_rows(
+        [
+            "not a row",
+            {"Agency": "LTA", "LotType": "C", "CarParkID": "", "AvailableLots": 5},
+            {"Agency": "LTA", "LotType": "C", "CarParkID": "9", "AvailableLots": None},
+            {"Agency": "LTA", "LotType": "C", "CarParkID": "9", "AvailableLots": -1},
+            {"Agency": "lta", "LotType": "C", "CarParkID": "9", "AvailableLots": 7,
+             "Location": "nan 103.8"},
+        ]
+    )
+    assert [(r.carpark_id, r.lots_available, r.lat) for r in rows] == [("9", 7, None)]
+
+
+def test_datamall_match_joins_ura_by_code_and_malls_by_name_and_place():
+    rows = main._parse_datamall_rows(DATAMALL_FEED["value"])
+    counts, unmatched = main.match_datamall_rows(rows, _datamall_cache())
+
+    assert counts == {
+        "ura_A0007": {"lots_available": 41, "total_lots": 60},
+        "GOOG_SUNTEC": {"lots_available": 352, "total_lots": None},
+        "GOOG_VIVO3": {"lots_available": 87, "total_lots": None},
+    }
+    # ION is not a served record: the Wheelock Place card beside it must not
+    # borrow its count. Orchard Central has no position and cannot be placed.
+    assert unmatched == ["ION Orchard", "Orchard Central"]
+    # The HDB record is never a mall candidate, even sharing the HDB row's spot.
+    assert "KB7" not in counts
+
+
+def test_datamall_ura_total_dropped_when_count_exceeds_listed_lots():
+    row = main.DatamallRow("A0007", "URA", "ANGULLIA", None, None, 75)
+    counts, _ = main.match_datamall_rows([row], _datamall_cache())
+    assert counts == {"ura_A0007": {"lots_available": 75, "total_lots": None}}
+
+
+def test_datamall_mall_beyond_radius_stays_unmatched():
+    far = main.DatamallRow("1", "LTA", "Suntec City", 1.29375 + 0.01, 103.85718, 10)
+    counts, unmatched = main.match_datamall_rows([far], _datamall_cache())
+    assert counts == {}
+    assert unmatched == ["Suntec City"]
+
+
+def test_datamall_mall_join_is_one_to_one_closest_first():
+    cache = _datamall_cache()
+    cache.append(
+        {**cache[0], "id": "GOOG_SUNTEC_E", "name": "Suntec City Carpark E",
+         "address": "Suntec City Carpark E", "lat": 1.29494, "lon": 103.85741}
+    )
+    row = main.DatamallRow("1", "LTA", "Suntec City", 1.29375, 103.85718, 352)
+    counts, _ = main.match_datamall_rows([row], cache)
+    # The nearer record takes the count; the other keeps today's null.
+    assert list(counts) == ["GOOG_SUNTEC"]
+
+
+@pytest.mark.parametrize(
+    "development,name,expected",
+    [
+        ("Suntec City", "Suntec City Carpark A", True),
+        ("VivoCity P3", "Vivo City P3 Carpark", True),
+        ("Tang Plaza", "Tangs Plaza Carpark", False),
+        ("Orchard", "Orchard Central Car Park", False),
+        ("Marina Square", "Marina Square Carpark (Raffles Ave)", True),
+        ("313@Somerset", "313@Somerset Carpark Entrance", True),
+        ("Ngee Ann City", "Wisma Atria Carpark", False),
+    ],
+)
+def test_datamall_name_matching(development, name, expected):
+    record = {"name": name, "address": name, "google_name": None}
+    assert main._names_match(development, record) is expected
+
+
+def test_datamall_name_matching_uses_google_name():
+    record = {"name": "Tangs Plaza Carpark", "address": "Tangs Plaza Carpark", "google_name": "Tang Plaza"}
+    assert main._names_match("Tang Plaza", record) is True
+
+
+def test_filter_merges_datamall_counts_without_touching_hdb(monkeypatch):
+    monkeypatch.setattr(main, "_carpark_cache", _build_cache())
+    hdb = {"A": {"lots_available": 10, "total_lots": 100}}
+    datamall = {
+        "A": {"lots_available": 999, "total_lots": None},  # never beats data.gov.sg
+        "B": {"lots_available": 7, "total_lots": None},
+    }
+    out = {
+        c.id: c
+        for c in main.filter_carparks(
+            1.3000, 103.8000, radius=20000, availability=hdb, datamall_availability=datamall
+        )
+    }
+    assert (out["A"].lots_available, out["A"].total_lots) == (10, 100)
+    assert (out["B"].lots_available, out["B"].total_lots) == (7, None)
+    # In neither feed: today's behaviour, no count.
+    assert (out["C"].lots_available, out["C"].total_lots) == (None, None)
+
+
+def test_has_lots_drops_a_mall_datamall_reports_full(monkeypatch):
+    monkeypatch.setattr(main, "_carpark_cache", _build_cache())
+    out = main.filter_carparks(
+        1.3000, 103.8000, radius=20000, availability={}, has_lots=True,
+        datamall_availability={"B": {"lots_available": 0, "total_lots": None}},
+    )
+    assert {c.id for c in out} == {"A", "C"}
+
+
+class _DatamallPagesClient:
+    """Serves the feed in pages, recording every request."""
+
+    def __init__(self, pages, *, fail=False):
+        self.pages = pages
+        self.fail = fail
+        self.calls = []
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+        self.release.set()
+
+    async def get(self, url, headers=None, **_kwargs):
+        self.calls.append((url, headers))
+        self.started.set()
+        await self.release.wait()
+        if self.fail:
+            raise RuntimeError("datamall unavailable")
+        skip = int(url.rsplit("$skip=", 1)[1])
+        return _FakeResponse({"value": self.pages[skip // main.DATAMALL_PAGE_SIZE]})
+
+
+@pytest.mark.asyncio
+async def test_datamall_refresh_walks_pages_and_publishes_joined_counts(monkeypatch):
+    monkeypatch.setattr(main, "LTA_DATAMALL_KEY", "test-key")
+    monkeypatch.setattr(main, "_carpark_cache", _datamall_cache())
+    filler = {"CarParkID": "X", "Agency": "HDB", "LotType": "C", "AvailableLots": 1}
+    full_page = [dict(filler) for _ in range(main.DATAMALL_PAGE_SIZE)]
+    client = _DatamallPagesClient([full_page, DATAMALL_FEED["value"]])
+
+    out = await asyncio.wait_for(
+        main.get_datamall_availability(client=client), timeout=ASYNC_TEST_TIMEOUT
+    )
+
+    assert [url for url, _ in client.calls] == [
+        f"{main.DATAMALL_CARPARK_URL}?$skip=0",
+        f"{main.DATAMALL_CARPARK_URL}?$skip=500",
+    ]
+    assert all(headers["AccountKey"] == "test-key" for _, headers in client.calls)
+    assert out["GOOG_SUNTEC"] == {"lots_available": 352, "total_lots": None}
+    assert out["ura_A0007"] == {"lots_available": 41, "total_lots": 60}
+
+    # Within the TTL a second read is served from the cache.
+    assert await main.get_datamall_availability(client=client) is out
+    assert len(client.calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_datamall_without_key_is_disabled_without_refresh(monkeypatch):
+    monkeypatch.setattr(main, "LTA_DATAMALL_KEY", "")
+    client = _DatamallPagesClient([DATAMALL_FEED["value"]])
+    timing = main.CacheTiming()
+
+    assert await main.get_datamall_availability(client=client, timing=timing) == {}
+    assert client.calls == []
+    assert timing.state == "disabled"
+    assert main.prime_live_feed_caches(trigger="test", client=client)["datamall"] == "disabled"
+    assert main._datamall_refresh_task is None
+
+
+@pytest.mark.asyncio
+async def test_failed_datamall_refresh_retains_last_good_snapshot(monkeypatch):
+    monkeypatch.setattr(main, "LTA_DATAMALL_KEY", "test-key")
+    stale = {"GOOG_SUNTEC": {"lots_available": 5, "total_lots": None}}
+    old_cache = {
+        "data": stale,
+        "fetched_at": time.monotonic() - main.DATAMALL_AVAILABILITY_TTL_SECONDS - 1,
+        "fresh_until": time.time() - 1,
+    }
+    main._datamall_cache = old_cache
+    client = _DatamallPagesClient([], fail=True)
+    timing = main.CacheTiming()
+
+    assert await main.get_datamall_availability(client=client, timing=timing) is stale
+    assert timing.state == "stale"
+    task = main._datamall_refresh_task
+    assert await asyncio.wait_for(task, timeout=ASYNC_TEST_TIMEOUT) is False
+    assert main._datamall_cache is old_cache
+
+
+@pytest.mark.asyncio
+async def test_datamall_page_without_value_list_fails_the_refresh(monkeypatch):
+    monkeypatch.setattr(main, "LTA_DATAMALL_KEY", "test-key")
+
+    class _BadShape:
+        async def get(self, _url, **_kwargs):
+            return _FakeResponse({"value": "nope"})
+
+    assert await main._refresh_datamall(client=_BadShape()) is False
+    assert main._datamall_cache["data"] is None
+
+
+@pytest.mark.asyncio
+async def test_empty_datamall_wait_is_bounded_and_refresh_continues(monkeypatch):
+    monkeypatch.setattr(main, "LTA_DATAMALL_KEY", "test-key")
+    monkeypatch.setattr(main, "DATAMALL_EMPTY_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(main, "_carpark_cache", _datamall_cache())
+    client = _DatamallPagesClient([DATAMALL_FEED["value"]])
+    client.release.clear()
+    timing = main.CacheTiming()
+
+    out = await asyncio.wait_for(
+        main.get_datamall_availability(client=client, timing=timing),
+        timeout=ASYNC_TEST_TIMEOUT,
+    )
+    assert out == {}
+    assert timing.state == "empty"
+    assert timing.refresh == "timeout-scheduled"
+
+    # The timed-out wait did not cancel the shared refresh: it still lands.
+    task = main._datamall_refresh_task
+    assert task is not None and not task.done()
+    client.release.set()
+    assert await asyncio.wait_for(task, timeout=ASYNC_TEST_TIMEOUT) is True
+    assert main._datamall_cache["data"]["GOOG_SUNTEC"]["lots_available"] == 352

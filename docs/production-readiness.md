@@ -7,7 +7,7 @@ The production search path is:
 1. `https://ehparkleh.vercel.app` serves the Vite/React PWA from `frontend/`.
 2. The browser calls `https://ehparkleh-backend.onrender.com` directly.
 3. Render runs `backend/main.py` with Uvicorn and the committed static carpark dataset.
-4. `/api/carparks` joins data.gov.sg availability and configured LTA EV status onto that dataset. `/api/parking/osm` is a separate, optional Overpass layer.
+4. `/api/carparks` joins data.gov.sg availability, and with the DataMall key configured LTA URA and mall lot counts and EV status, onto that dataset. `/api/parking/osm` is a separate, optional Overpass layer.
 
 Both deployments follow `main`. For PR #4 (`67e8e8a`), GitHub reported the Vercel production deployment successful at 2026-08-09 10:40:45 UTC. The public Render process began at 10:41:18 UTC and exposed the PR #4-only timing fields, confirming that code was live. `render.yaml` records a free-plan, auto-deploy service, but the live service is manually managed and its dashboard-only plan/branch fields were not independently readable during this audit. No provider setting or plan was changed.
 

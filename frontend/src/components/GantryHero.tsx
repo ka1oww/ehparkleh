@@ -1,4 +1,4 @@
-import { getAvailability } from '@/availability'
+import { getAvailability, lotsAvailableText } from '@/availability'
 import { formatLotCount, statusLine, LED_TEXT } from '@/lots'
 import { formatStaleCount } from '@/stale'
 import type { FeedFreshness } from '@/freshness'
@@ -37,7 +37,7 @@ export function GantryHero({ available, total, freshness = 'fresh', note, stale 
           aria-label={
             a.state === 'nodata'
               ? 'No live lot data'
-              : `${a.available} of ${a.total} lots available, ${a.label}${stale ? ', saved count' : ''}`
+              : `${lotsAvailableText(a)}, ${a.label}${stale ? ', saved count' : ''}`
           }
         >
           {stale ? formatStaleCount(a.available) : formatLotCount(a.available)}

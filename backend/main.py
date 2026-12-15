@@ -12,6 +12,7 @@ import httpx
 import math
 import json
 import os
+import re
 import sys
 import time
 import logging
@@ -84,6 +85,27 @@ LTA_DATAMALL_KEY = os.getenv("LTA_DATAMALL_KEY", "")
 EVC_BATCH_URL = "https://datamall2.mytransport.sg/ltaodataservice/EVCBatch"
 EV_AVAILABILITY_TTL_SECONDS = int(os.getenv("EV_AVAILABILITY_TTL_SECONDS", "60"))
 
+# LTA DataMall Carpark Availability, the same AccountKey as EV. data.gov.sg above
+# carries HDB only; this feed adds URA carparks and the LTA set of "major
+# shopping malls and developments within Orchard, Marina, HarbourFront, Jurong
+# Lake District" (DataMall API User Guide v6.11, section 2.12). It pages at 500
+# rows per call via $skip and carries no total-lots figure.
+DATAMALL_CARPARK_URL = "https://datamall2.mytransport.sg/ltaodataservice/CarParkAvailabilityv2"
+DATAMALL_PAGE_SIZE = 500
+# Bound on pages per refresh (10,000 rows, a few times the feed's size), so a
+# misbehaving upstream that never returns a short page cannot loop forever.
+DATAMALL_MAX_PAGES = 20
+DATAMALL_AVAILABILITY_TTL_SECONDS = int(os.getenv("DATAMALL_AVAILABILITY_TTL_SECONDS", "60"))
+# A cold process waits at most this long for its first DataMall snapshot. The
+# HDB feed already gates the first search; mall counts are worth a short wait,
+# not an unbounded one, and the refresh keeps running in the background after.
+DATAMALL_EMPTY_WAIT_SECONDS = float(os.getenv("DATAMALL_EMPTY_WAIT_SECONDS", "4"))
+# An LTA development's feed point is the building, a served record's point is
+# often a carpark entrance off to one side, so the two can sit well apart for a
+# large development. A name match is always required as well (see
+# match_datamall_rows), so this radius only bounds how far apart they may be.
+MALL_MATCH_RADIUS_M = 300.0
+
 # Input bounds. Rejecting coordinates outside Singapore (and capping radius) also
 # keeps inf/nan out of the distance math and the Overpass query, and stops an
 # oversized radius from turning into an expensive/abusive upstream request.
@@ -95,7 +117,7 @@ MIN_RADIUS_M, MAX_RADIUS_M = 50, 2000
 async def lifespan(_app: FastAPI):
     # Load the static carpark dataset once at startup.
     global _carpark_cache, _upstream_client
-    global _avail_refresh_task, _ev_refresh_task
+    global _avail_refresh_task, _ev_refresh_task, _datamall_refresh_task
     _carpark_cache = load_carpark_records()
     # Load the restricted-area polygons up front so a missing or truncated set
     # aborts the boot instead of silently serving unfiltered results.
@@ -120,7 +142,7 @@ async def lifespan(_app: FastAPI):
         # been closed. Cancellation does not alter the last-good snapshots.
         refresh_tasks = [
             task
-            for task in (_avail_refresh_task, _ev_refresh_task)
+            for task in (_avail_refresh_task, _ev_refresh_task, _datamall_refresh_task)
             if task is not None and not task.done()
         ]
         for task in refresh_tasks:
@@ -129,6 +151,7 @@ async def lifespan(_app: FastAPI):
             await asyncio.gather(*refresh_tasks, return_exceptions=True)
         _avail_refresh_task = None
         _ev_refresh_task = None
+        _datamall_refresh_task = None
         await _upstream_client.aclose()
         _upstream_client = None
 
@@ -159,6 +182,7 @@ app.add_middleware(
         "Timing-Allow-Origin",
         "X-EhParkLeh-Availability-State",
         "X-EhParkLeh-Availability-Fresh-Until",
+        "X-EhParkLeh-Datamall-State",
         "X-EhParkLeh-Ev-State",
         "X-EhParkLeh-Ev-Fresh-Until",
         "X-EhParkLeh-Generated-At",
@@ -450,6 +474,13 @@ def load_carpark_records() -> list[dict]:
                 # Key used against the live availability feed.
                 "availability_key": cp.get("availability_key", cp["id"]),
                 "sources": cp.get("sources", []),
+                # Google's name for the place, a second name the DataMall
+                # development matcher may recognise (e.g. "Tang Plaza").
+                "google_name": cp.get("google_name"),
+                # URA's own car-lot count, the denominator for a live URA count.
+                "ura_car_lots": ((cp.get("ura_info") or {}).get("lot_counts") or {}).get(
+                    "Car Lots"
+                ),
                 # EV charging (static layer; ev_cp_ids join the live feed).
                 "ev": bool(cp.get("ev")),
                 "ev_cp_ids": cp.get("ev_cp_ids", []),
@@ -767,6 +798,350 @@ async def get_ev_availability(
         phase.duration_ms = (time.perf_counter() - started) * 1000
 
 
+# ---------------------------------------------------------------------------
+# LTA DataMall Carpark Availability: URA and major-mall counts
+# ---------------------------------------------------------------------------
+# The published snapshot is already joined to served records:
+# {served carpark id: {"lots_available": int, "total_lots": int | None}}.
+# Joining once per refresh keeps the matcher off the per-search path.
+_datamall_cache: dict = {"data": None, "fetched_at": 0.0}
+_datamall_refresh_task: Optional[asyncio.Task[bool]] = None
+# The unmatched LTA development names last logged, so the log line repeats
+# only when that set changes instead of once a minute.
+_datamall_unmatched_logged: Optional[frozenset] = None
+
+
+@dataclass(frozen=True)
+class DatamallRow:
+    """One car-lot row of CarParkAvailabilityv2."""
+
+    carpark_id: str
+    agency: str
+    development: str
+    lat: Optional[float]
+    lon: Optional[float]
+    lots_available: int
+
+
+def _parse_datamall_rows(rows: list) -> list[DatamallRow]:
+    """Keep the URA and LTA car-lot rows of one or more feed pages.
+
+    HDB rows are dropped on purpose: data.gov.sg stays the one HDB source, with
+    the total-lots figure this feed lacks. Motorcycle (Y) and heavy-vehicle (H)
+    rows are dropped as the data.gov.sg path drops non-car lots. A row that does
+    not parse is skipped rather than failing the whole snapshot. AvailableLots is
+    documented as a number but tolerated as a numeric string.
+    """
+    out: list[DatamallRow] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        agency = str(row.get("Agency") or "").strip().upper()
+        if agency not in {"URA", "LTA"} or str(row.get("LotType") or "").strip() != "C":
+            continue
+        carpark_id = str(row.get("CarParkID") or "").strip()
+        try:
+            lots = int(str(row.get("AvailableLots")).strip())
+        except (TypeError, ValueError):
+            continue
+        if not carpark_id or lots < 0:
+            continue
+        lat = lon = None
+        parts = str(row.get("Location") or "").split()
+        if len(parts) == 2:
+            try:
+                lat, lon = float(parts[0]), float(parts[1])
+            except ValueError:
+                lat = lon = None
+        if lat is not None and not (math.isfinite(lat) and math.isfinite(lon)):
+            lat = lon = None
+        out.append(
+            DatamallRow(
+                carpark_id=carpark_id,
+                agency=agency,
+                development=str(row.get("Development") or "").strip(),
+                lat=lat,
+                lon=lon,
+                lots_available=lots,
+            )
+        )
+    return out
+
+
+# Words that say "this is a carpark" rather than which one it is.
+_NAME_STOPWORDS = frozenset(
+    {
+        "car", "park", "carpark", "carparks", "parking", "the", "entrance",
+        "multi", "storey", "mscp", "basement", "lobby", "at", "of", "and", "near",
+        "to", "cp",
+    }
+)
+# Words that name a district or a kind of building. One of these alone
+# ("Orchard", "Plaza") is too vague to stand as a match.
+_NAME_GENERIC = frozenset(
+    {
+        "orchard", "marina", "bay", "harbourfront", "harbfront", "jurong", "lake",
+        "district", "east", "west", "city", "plaza", "centre", "center", "square",
+        "mall", "tower", "towers", "building", "road", "street", "point", "hub",
+        "shopping",
+    }
+)
+
+
+def _name_words(name: Optional[str]) -> list[str]:
+    """The identifying words of a name, in order, carpark boilerplate removed."""
+    if not name:
+        return []
+    return [w for w in re.findall(r"[a-z0-9]+", name.lower()) if w not in _NAME_STOPWORDS]
+
+
+def _names_match(development: str, record: dict) -> bool:
+    """True when an LTA development name and a served record name the same place.
+
+    One name's words must all appear in the other's ("Suntec City" and "Suntec
+    City Carpark A"), checked against the record's name, address and Google
+    name; or, ignoring spaces, one must contain the other ("VivoCity" and "Vivo
+    City P3"). A one-word shorter name must be a specific word, so "Orchard"
+    alone never matches "Orchard Central".
+    """
+    dev_words = _name_words(development)
+    if not dev_words:
+        return False
+    dev = frozenset(dev_words)
+    for name in (record.get("name"), record.get("address"), record.get("google_name")):
+        rec_words = _name_words(name)
+        if not rec_words:
+            continue
+        rec = frozenset(rec_words)
+        smaller = dev if len(dev) <= len(rec) else rec
+        if len(smaller) < 2 and not (smaller - _NAME_GENERIC):
+            continue
+        if dev <= rec or rec <= dev:
+            return True
+        short, long = sorted(("".join(dev_words), "".join(rec_words)), key=len)
+        if len(short) >= 6 and short in long:
+            return True
+    return False
+
+
+def match_datamall_rows(
+    rows: list[DatamallRow], records: list[dict]
+) -> tuple[dict, list[str]]:
+    """Join feed rows to served records; return (counts by record id, unmatched).
+
+    URA rows join by code: a URA CarParkID is the same parking-place code the
+    dataset keeps as a URA record's availability_key, and the denominator is
+    URA's own car-lot count for that place when the live count fits inside it.
+
+    LTA rows (the malls) carry no code the dataset knows, so they join a record
+    that both sits within MALL_MATCH_RADIUS_M of the development and shares its
+    name. Only records without a government (HDB/URA) source are candidates, as
+    those already have their own feed. The join is one-to-one, closest pairs
+    first, so one development never lights up two cards and one card never takes
+    two developments' counts. The mall feed has no total, so total_lots is None.
+
+    Returns the unmatched LTA development names too, so production logs show
+    which malls the feed carries that the dataset cannot place.
+    """
+    out: dict = {}
+    ura_by_code = {
+        str(cp["availability_key"]): cp
+        for cp in records
+        if "ura" in (cp.get("sources") or []) and cp.get("availability_key")
+    }
+    lta_rows: dict[str, DatamallRow] = {}
+    for row in rows:
+        if row.agency == "URA":
+            cp = ura_by_code.get(row.carpark_id)
+            if cp is None:
+                continue
+            total = cp.get("ura_car_lots")
+            if not isinstance(total, int) or total <= 0 or row.lots_available > total:
+                total = None
+            out[cp["id"]] = {"lots_available": row.lots_available, "total_lots": total}
+        else:
+            lta_rows[row.carpark_id] = row
+
+    candidates = [
+        cp
+        for cp in records
+        if not {"hdb", "ura"} & set(cp.get("sources") or []) and cp["id"] not in out
+    ]
+    # A cheap box prefilter before haversine, sized at Singapore's northern edge
+    # (1.5 degrees), where a degree of longitude is shortest, so it never cuts
+    # off a record that is genuinely within the radius.
+    d_lat = MALL_MATCH_RADIUS_M / _M_PER_DEG_LAT
+    d_lon = MALL_MATCH_RADIUS_M / (_M_PER_DEG_LON_EQ * math.cos(math.radians(SG_LAT_MAX)))
+    pairs: list[tuple[float, str, str]] = []
+    for row in lta_rows.values():
+        if row.lat is None or row.lon is None:
+            continue
+        for cp in candidates:
+            if abs(cp["lat"] - row.lat) > d_lat or abs(cp["lon"] - row.lon) > d_lon:
+                continue
+            dist = haversine(row.lat, row.lon, cp["lat"], cp["lon"])
+            if dist <= MALL_MATCH_RADIUS_M and _names_match(row.development, cp):
+                pairs.append((dist, row.carpark_id, cp["id"]))
+
+    matched_rows: set[str] = set()
+    for _dist, row_id, record_id in sorted(pairs):
+        if row_id in matched_rows or record_id in out:
+            continue
+        matched_rows.add(row_id)
+        out[record_id] = {
+            "lots_available": lta_rows[row_id].lots_available,
+            "total_lots": None,
+        }
+    unmatched = sorted(
+        row.development or row.carpark_id
+        for row_id, row in lta_rows.items()
+        if row_id not in matched_rows
+    )
+    return out, unmatched
+
+
+async def _fetch_datamall_rows(upstream: httpx.AsyncClient) -> list:
+    """Every row of the feed, walking $skip pages until a short page."""
+    rows: list = []
+    for page in range(DATAMALL_MAX_PAGES):
+        resp = await upstream.get(
+            f"{DATAMALL_CARPARK_URL}?$skip={page * DATAMALL_PAGE_SIZE}",
+            headers={"AccountKey": LTA_DATAMALL_KEY, "accept": "application/json"},
+            timeout=20.0,
+        )
+        resp.raise_for_status()
+        value = resp.json().get("value")
+        if not isinstance(value, list):
+            raise TypeError("CarParkAvailabilityv2 value must be a list")
+        rows.extend(value)
+        if len(value) < DATAMALL_PAGE_SIZE:
+            return rows
+    raise RuntimeError("CarParkAvailabilityv2 did not end within the page bound")
+
+
+async def _refresh_datamall(client: Optional[httpx.AsyncClient] = None) -> bool:
+    """Fetch, join and atomically publish a new DataMall carpark snapshot."""
+    global _datamall_cache, _datamall_unmatched_logged
+
+    started = time.perf_counter()
+    retained_snapshot = _datamall_cache["data"] is not None
+    try:
+        upstream = _active_upstream_client(client)
+        rows = _parse_datamall_rows(await _fetch_datamall_rows(upstream))
+        counts, unmatched = match_datamall_rows(rows, _carpark_cache)
+        _datamall_cache = _live_feed_snapshot(counts, DATAMALL_AVAILABILITY_TTL_SECONDS)
+        lta_rows = sum(1 for row in rows if row.agency == "LTA")
+        logger.info(
+            "upstream_refresh phase=datamall result=success duration_ms=%.1f "
+            "ura_rows=%d lta_rows=%d matched=%d lta_unmatched=%d boot_id=%s",
+            (time.perf_counter() - started) * 1000,
+            len(rows) - lta_rows,
+            lta_rows,
+            len(counts),
+            len(unmatched),
+            PROCESS_BOOT_ID,
+        )
+        unmatched_set = frozenset(unmatched)
+        if unmatched_set != _datamall_unmatched_logged:
+            _datamall_unmatched_logged = unmatched_set
+            if unmatched:
+                logger.info("datamall_lta_unmatched developments=%s", "; ".join(unmatched))
+        return True
+    except asyncio.CancelledError:
+        logger.info(
+            "upstream_refresh phase=datamall result=cancelled duration_ms=%.1f boot_id=%s",
+            (time.perf_counter() - started) * 1000,
+            PROCESS_BOOT_ID,
+        )
+        raise
+    except Exception as exc:
+        # Exception class only: the request carries the AccountKey header.
+        logger.warning(
+            "upstream_refresh phase=datamall result=failure duration_ms=%.1f "
+            "cache_retained=%s error_type=%s boot_id=%s",
+            (time.perf_counter() - started) * 1000,
+            retained_snapshot,
+            type(exc).__name__,
+            PROCESS_BOOT_ID,
+        )
+        return False
+
+
+def _clear_datamall_refresh(task: asyncio.Task[bool]) -> None:
+    global _datamall_refresh_task
+    if _datamall_refresh_task is task:
+        _datamall_refresh_task = None
+    try:
+        task.result()
+    except asyncio.CancelledError:
+        pass
+    except Exception:
+        logger.exception("DataMall carpark refresh task failed unexpectedly")
+
+
+def _start_datamall_refresh(
+    client: Optional[httpx.AsyncClient] = None,
+) -> tuple[asyncio.Task[bool], str]:
+    """Return the one in-flight DataMall refresh task, creating it if needed."""
+    global _datamall_refresh_task
+    if _datamall_refresh_task is not None and not _datamall_refresh_task.done():
+        return _datamall_refresh_task, "inflight"
+    task = asyncio.create_task(_refresh_datamall(client), name="refresh-datamall-carparks")
+    _datamall_refresh_task = task
+    task.add_done_callback(_clear_datamall_refresh)
+    return task, "scheduled"
+
+
+async def get_datamall_availability(
+    client: Optional[httpx.AsyncClient] = None,
+    timing: Optional[CacheTiming] = None,
+) -> dict:
+    """URA and mall counts by served carpark id, stale-while-revalidate.
+
+    Like the EV feed it is disabled without a DataMall key, and like both other
+    feeds an expired last-good snapshot is served while one refresh runs. Unlike
+    them, an empty cache waits only DATAMALL_EMPTY_WAIT_SECONDS for the first
+    snapshot: past that the search goes out with today's counts alone.
+    """
+    phase = timing if timing is not None else CacheTiming()
+    started = time.perf_counter()
+    try:
+        if not LTA_DATAMALL_KEY:
+            phase.state = "disabled"
+            return {}
+
+        now = time.monotonic()
+        cache = _datamall_cache
+        cached = cache["data"]
+        if (
+            cached is not None
+            and (now - cache["fetched_at"]) < DATAMALL_AVAILABILITY_TTL_SECONDS
+        ):
+            phase.state = "hit"
+            phase.fresh_until = cache.get("fresh_until")
+            return cached
+
+        task, refresh_state = _start_datamall_refresh(client)
+        if cached is not None:
+            phase.state = "stale"
+            phase.refresh = f"background-{refresh_state}"
+            phase.fresh_until = cache.get("fresh_until")
+            return cached
+
+        phase.state = "empty"
+        phase.refresh = f"awaited-{refresh_state}"
+        try:
+            # shield: a timed-out wait must not cancel the shared refresh.
+            await asyncio.wait_for(asyncio.shield(task), DATAMALL_EMPTY_WAIT_SECONDS)
+        except asyncio.TimeoutError:
+            phase.refresh = f"timeout-{refresh_state}"
+        cache = _datamall_cache
+        phase.fresh_until = cache.get("fresh_until")
+        return cache["data"] or {}
+    finally:
+        phase.duration_ms = (time.perf_counter() - started) * 1000
+
+
 def _cache_state(cache: dict, ttl_seconds: int) -> str:
     """Describe a live-feed snapshot without exposing its contents."""
     if cache["data"] is None:
@@ -793,6 +1168,11 @@ def prime_live_feed_caches(
         if LTA_DATAMALL_KEY
         else "disabled"
     )
+    datamall_state = (
+        _cache_state(_datamall_cache, DATAMALL_AVAILABILITY_TTL_SECONDS)
+        if LTA_DATAMALL_KEY
+        else "disabled"
+    )
     refreshes: list[str] = []
 
     if availability_state != "hit":
@@ -801,16 +1181,21 @@ def prime_live_feed_caches(
     if ev_state not in {"hit", "disabled"}:
         _, refresh_state = _start_ev_refresh(client)
         refreshes.append(f"ev-{refresh_state}")
+    if datamall_state not in {"hit", "disabled"}:
+        _, refresh_state = _start_datamall_refresh(client)
+        refreshes.append(f"datamall-{refresh_state}")
 
     logger.info(
-        "cache_prime trigger=%s availability_state=%s ev_state=%s refreshes=%s boot_id=%s",
+        "cache_prime trigger=%s availability_state=%s ev_state=%s datamall_state=%s "
+        "refreshes=%s boot_id=%s",
         trigger,
         availability_state,
         ev_state,
+        datamall_state,
         ",".join(refreshes) if refreshes else "none",
         PROCESS_BOOT_ID,
     )
-    return {"availability": availability_state, "ev": ev_state}
+    return {"availability": availability_state, "ev": ev_state, "datamall": datamall_state}
 
 
 # ---------------------------------------------------------------------------
@@ -905,9 +1290,17 @@ def filter_carparks(
     has_ev: bool = False,
     ev_availability: Optional[dict] = None,
     has_carwash: bool = False,
+    datamall_availability: Optional[dict] = None,
 ) -> list[Carpark]:
-    """Server-side spatial + category + flag filtering. Pure, so it is testable."""
+    """Server-side spatial + category + flag filtering. Pure, so it is testable.
+
+    `availability` is the data.gov.sg HDB feed, keyed by carpark number, and it
+    wins wherever it has a count. `datamall_availability` is the DataMall URA and
+    mall join, keyed by served carpark id, and fills only carparks the HDB feed
+    has no count for. A carpark in neither keeps a null count.
+    """
     ev_availability = ev_availability or {}
+    datamall_availability = datamall_availability or {}
     results: list[Carpark] = []
     for cp in _carpark_cache:
         dist = haversine(lat, lon, cp["lat"], cp["lon"])
@@ -923,14 +1316,17 @@ def filter_carparks(
         if has_carwash and not cp.get("carwash"):
             continue
 
-        avail = availability.get(cp["availability_key"], {})
+        avail = availability.get(cp["availability_key"]) or datamall_availability.get(
+            cp["id"], {}
+        )
         lots_available = avail.get("lots_available")
         total_lots = avail.get("total_lots")
 
-        # "Has lots" means counted-and-positive. The live feed only covers
-        # HDB/LTA carparks, so a record missing from it is uncounted, not full
-        # (every URA street carpark, all malls and Google/OSM-only records):
-        # unknown passes, a known 0 is a real full house and goes.
+        # "Has lots" means counted-and-positive. The live feeds cover HDB, the
+        # URA carparks DataMall reports and the malls it could be matched to, so
+        # a record missing from both is uncounted, not full (most URA street
+        # carparks, most malls and Google/OSM-only records): unknown passes, a
+        # known 0 is a real full house and goes.
         if has_lots and isinstance(lots_available, int) and lots_available <= 0:
             continue
 
@@ -1004,13 +1400,15 @@ async def get_carparks(
 
     availability_timing = CacheTiming()
     ev_timing = CacheTiming()
-    # On an empty process both independent feeds may need a blocking first
+    datamall_timing = CacheTiming()
+    # On an empty process the independent feeds may need a blocking first
     # snapshot. Start them together instead of serialising their latency. Once
     # populated, expired snapshots return immediately and refresh in the
     # background through the same calls.
-    availability, ev_availability = await asyncio.gather(
+    availability, ev_availability, datamall_availability = await asyncio.gather(
         get_availability(timing=availability_timing),
         get_ev_availability(timing=ev_timing),
+        get_datamall_availability(timing=datamall_timing),
     )
 
     filter_started = time.perf_counter()
@@ -1025,6 +1423,7 @@ async def get_carparks(
         has_ev=has_ev,
         ev_availability=ev_availability,
         has_carwash=has_carwash,
+        datamall_availability=datamall_availability,
     )
     filter_ms = (time.perf_counter() - filter_started) * 1000
     total_ms = (time.perf_counter() - request_started) * 1000
@@ -1046,6 +1445,10 @@ async def get_carparks(
                 f'ev;dur={ev_timing.duration_ms:.1f};desc="'
                 f'{ev_timing.state}:{ev_timing.refresh}"'
             ),
+            (
+                f'datamall;dur={datamall_timing.duration_ms:.1f};desc="'
+                f'{datamall_timing.state}:{datamall_timing.refresh}"'
+            ),
             f'local_filter;dur={filter_ms:.1f}',
             f'total;dur={total_ms:.1f}',
         ]
@@ -1053,6 +1456,7 @@ async def get_carparks(
     response.headers["Timing-Allow-Origin"] = "*"
     response.headers["X-EhParkLeh-Availability-State"] = availability_timing.state
     response.headers["X-EhParkLeh-Ev-State"] = ev_timing.state
+    response.headers["X-EhParkLeh-Datamall-State"] = datamall_timing.state
     if availability_timing.fresh_until is not None:
         response.headers["X-EhParkLeh-Availability-Fresh-Until"] = datetime.fromtimestamp(
             availability_timing.fresh_until, timezone.utc
@@ -1068,7 +1472,8 @@ async def get_carparks(
     logger.info(
         "request_timing endpoint=carparks boot_id=%s "
         "availability_state=%s availability_refresh=%s availability_ms=%.1f "
-        "ev_state=%s ev_refresh=%s ev_ms=%.1f local_filter_ms=%.1f "
+        "ev_state=%s ev_refresh=%s ev_ms=%.1f "
+        "datamall_state=%s datamall_refresh=%s datamall_ms=%.1f local_filter_ms=%.1f "
         "total_ms=%.1f results=%d",
         PROCESS_BOOT_ID,
         availability_timing.state,
@@ -1077,6 +1482,9 @@ async def get_carparks(
         ev_timing.state,
         ev_timing.refresh,
         ev_timing.duration_ms,
+        datamall_timing.state,
+        datamall_timing.refresh,
+        datamall_timing.duration_ms,
         filter_ms,
         total_ms,
         len(results),

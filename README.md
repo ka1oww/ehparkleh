@@ -60,7 +60,7 @@ The backend sends cache state and freshness deadlines in response headers. The f
 - Search by destination or Near me. Location permission is requested only when Near me is tapped.
 - Address lookup failures are labelled and retryable instead of appearing as no matches; a valid search with no results stays neutral.
 - Main carpark results do not wait for the supplemental OpenStreetMap layer and remain available with a quiet notice when that layer fails.
-- Filter by HDB, malls, street, or private car parks, then narrow by free Sunday and public holiday parking, available lots, EV charging, car wash, or radius. The live lot feed covers only HDB and LTA car parks, so the available-lots filter drops a car park only when its count is known to be zero; an uncounted car park stays in the results and its card carries a **No live data** chip.
+- Filter by HDB, malls, street, or private car parks, then narrow by free Sunday and public holiday parking, available lots, EV charging, car wash, or radius. Live lot counts come from data.gov.sg for HDB car parks and, when `LTA_DATAMALL_KEY` is set, from LTA DataMall for the URA car parks it reports and the Orchard, Marina, HarbourFront and Jurong Lake District malls it can match to a listed car park by name within 300 metres. Mall counts carry no total, so their board shows lots free without "of N". The available-lots filter drops a car park only when its count is known to be zero; an uncounted car park stays in the results and its card carries a **No live data** chip.
 - Show resolved rates, parsed free-parking rules, lot counts, EV connector counts, and self-service car wash operators. EV site flags come from LTA DataMall, each charging site attributed to its single nearest car park within 75 metres, with live connector counts when the feed is configured. Car wash flags come from Beaver and QE Car Care published lists.
 - Live OSM parking entries are shown for unfiltered searches; they are hidden from the list, map, and nearby count whenever a filter is active because they do not carry the filter data needed to verify a match.
 - Cluster dense map markers, frame a new result set, and preserve manual map movement when availability refreshes or the supplemental OSM layer lands later. Selecting a card opens its map popup, which carries the same number as the list card.
@@ -80,7 +80,7 @@ pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 
-The API runs at `http://localhost:8000`. `data.gov.sg` and OneMap are keyless for serving. The committed `carparks_enriched.json` serves the static dataset. Set `LTA_DATAMALL_KEY` in `backend/.env` to add live EV connector counts.
+The API runs at `http://localhost:8000`. `data.gov.sg` and OneMap are keyless for serving. The committed `carparks_enriched.json` serves the static dataset. Set `LTA_DATAMALL_KEY` in `backend/.env` to add live EV connector counts and live URA and mall lot counts.
 
 ### Frontend
 
