@@ -96,7 +96,7 @@ function SavedRow({
             aria-label={
               a.state === 'nodata'
                 ? `${item.title}: no lot count`
-                : `${item.title}: ${a.available} of ${a.total} lots, ${isLive ? a.label : 'saved count'}`
+                : `${item.title}: ${a.total === null ? `${a.available} lots free` : `${a.available} of ${a.total} lots`}, ${isLive ? a.label : 'saved count'}`
             }
           >
             {isLive ? formatLotCount(a.available) : formatStaleCount(a.available)}

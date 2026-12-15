@@ -118,8 +118,8 @@ describe('CarparkCard', () => {
     expect(screen.getByText('040').closest('.opacity-60')).toBeNull()
   })
 
-  // The live feed covers HDB/LTA carparks only, so a street/mall/private
-  // carpark has no count at all. Uncounted passes the Has lots filter now, so
+  // The live feeds cover HDB, some URA places and the matched malls only, so
+  // many street/mall/private carparks have no count at all. Uncounted passes the Has lots filter now, so
   // the card must say the count is unconfirmed rather than let `---` read as
   // a number nobody can vouch for.
   it('says No live data when the count is unknown, not zero', () => {
@@ -134,6 +134,24 @@ describe('CarparkCard', () => {
       <CarparkCard entry={hdbEntry({ lots_available: 40 })} rank={1} selected={false} onSelect={noop} isFavourite={false} onToggleFavourite={noop} />,
     )
     expect(screen.queryByText('No live data')).not.toBeInTheDocument()
+  })
+
+  // DataMall mall counts carry lots free but no total: the card shows the
+  // live count, with no "of N" it cannot back.
+  it('shows a live mall count that has no total', () => {
+    render(
+      <CarparkCard
+        entry={hdbEntry({ category: 'Mall', lots_available: 120, total_lots: null })}
+        rank={1}
+        selected={false}
+        onSelect={noop}
+        isFavourite={false}
+        onToggleFavourite={noop}
+      />,
+    )
+    expect(screen.queryByText('No live data')).not.toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '120 lots available, Plenty' })).toHaveTextContent('120')
+    expect(screen.queryByText(/ lots$/)).not.toBeInTheDocument()
   })
 
   it('offers the go-action in the app\u2019s own voice, still deep-linking to Google Maps', () => {

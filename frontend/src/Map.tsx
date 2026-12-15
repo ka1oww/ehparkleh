@@ -123,7 +123,9 @@ function boardHtml(
 ): string {
   const eyebrow = state === 'nodata' ? 'NO LIVE COUNT' : POPUP_EYEBROW[freshness]
   const denominator =
-    state === 'nodata' ? '' : `<div style="font-size:11px;color:#9B957F">of ${total} lots</div>`
+    state === 'nodata' || total === null
+      ? ''
+      : `<div style="font-size:11px;color:#9B957F">of ${total} lots</div>`
   return (
     `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;` +
     `background:#2A2320;border-radius:9px;padding:10px 12px">` +
@@ -408,7 +410,13 @@ function Map({
 
     carparks.forEach((cp, i) => {
       const a = getAvailability(cp.lots_available, cp.total_lots)
-      const title = `${cp.address} — ${a.state === 'nodata' ? 'no live lot data' : `${a.available}/${a.total} lots`}`
+      const title = `${cp.address} — ${
+        a.state === 'nodata'
+          ? 'no live lot data'
+          : a.total === null
+            ? `${a.available} lots free`
+            : `${a.available}/${a.total} lots`
+      }`
       const popupFor = (rank: number) =>
         popupHtml(
           `${rank}. ${cp.address}`,
