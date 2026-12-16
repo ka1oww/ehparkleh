@@ -93,3 +93,12 @@ It runs the holdout check, retrains on everything and rewrites both files, in ab
 - **A searched place is not the driver.** Without a Near me fix, the distance is from the searched place, which is right when the driver is there and too short when they are planning from elsewhere.
 - **The model is fixed.** It learnt from 2025 to 2026 and does not update itself. Its holiday list ends with 2027.
 - **HDB only**, as in the backtest.
+
+## Screenshots
+
+Bishan, 500 m, on a phone, 16 Dec 2026 at 8.32pm, with live data. Before, the card has only the live count; after, the forecast line sits under it.
+
+| | Light | Dark |
+|---|---|---|
+| Before | ![Before, light](screenshots/forecast-card/before-light.jpg) | ![Before, dark](screenshots/forecast-card/before-dark.jpg) |
+| After | ![After, light](screenshots/forecast-card/after-light.jpg) | ![After, dark](screenshots/forecast-card/after-dark.jpg) |
