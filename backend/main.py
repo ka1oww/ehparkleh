@@ -1485,6 +1485,12 @@ class OneMapTokenManager:
             self._token = None
             self._refresh_at = 0.0
 
+    def reject_fresh(self, token: str) -> None:
+        """OneMap rejected a token it had just issued: logging in again will not
+        help, so hold off further logins for the retry window."""
+        self.invalidate(token)
+        self._login_blocked_until = self._clock() + ONEMAP_LOGIN_RETRY_SECONDS
+
     def _cached(self) -> Optional[str]:
         if self._token is not None and self._clock() < self._refresh_at:
             return self._token
@@ -1603,7 +1609,7 @@ async def onemap_search(client: httpx.AsyncClient, q: str):
     token = await _onemap_tokens.get_token(client)
     resp = await client.get(ONEMAP_SEARCH_URL, params=params, headers={"Authorization": token})
     if _onemap_rejected_token(resp):
-        _onemap_tokens.invalidate(token)
+        _onemap_tokens.reject_fresh(token)
         logger.warning("OneMap search rejected a freshly issued token")
         raise OneMapUnavailable()
     return resp

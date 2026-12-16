@@ -197,6 +197,22 @@ async def test_a_second_rejection_is_a_503_not_a_loop(monkeypatch, clock, creds)
     assert fake.searches == [TOKEN_A, TOKEN_B]
 
 
+async def test_fresh_token_rejection_backs_off_from_logging_in(monkeypatch, clock, creds):
+    fake = use(monkeypatch, FakeOneMap(tokens=(TOKEN_A, TOKEN_B), valid=set()))
+
+    for _ in range(3):
+        with pytest.raises(main.HTTPException) as error:
+            await main.geocode(q="a")
+        assert error.value.status_code == 503
+    assert len(fake.logins) == 2
+    assert fake.searches == [TOKEN_A, TOKEN_B]
+
+    clock.now += main.ONEMAP_LOGIN_RETRY_SECONDS + 1
+    fake.valid = {TOKEN_A, TOKEN_B}
+    assert (await main.geocode(q="a")).address == "ION ORCHARD"
+    assert len(fake.logins) == 3
+
+
 async def test_concurrent_searches_log_in_once(monkeypatch, clock, creds):
     fake = use(monkeypatch, FakeOneMap(login_delay=0.05))
 
