@@ -261,8 +261,8 @@ def run_backtest(panel: Panel, horizons=HORIZONS_MIN, cfg: Optional[ModelConfig]
                 if name == "all":
                     fold_counts = part
             target_days = pd.DatetimeIndex(panel.times[np.unique(test["_target_ti"])]).normalize().unique()
-            fold_hols = sorted({f"{names[d.date()]} ({d.day} {d.strftime('%b')})"
-                                for d in target_days if d.date() in names})
+            fold_hols = [f"{names[d.date()]} ({d.day} {d.strftime('%b')})"
+                         for d in sorted(target_days) if d.date() in names]
             per_fold.append({"fold": fold.name, "train_rows": len(train),
                              "train_until": str(panel.times[min(fold.train_origin_end + h, len(panel.times) - 1)]),
                              "holidays": fold_hols, **summarise(fold_counts, days)})

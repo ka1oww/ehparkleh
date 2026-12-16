@@ -13,6 +13,7 @@ feature moves.
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 import numpy as np
@@ -66,27 +67,68 @@ def clean_snapshots(df: pd.DataFrame, max_snapshot_lag_s: int = 300,
     return df.loc[keep]
 
 
+def _on_grid(slots: pd.Series, step_minutes: int) -> pd.Series:
+    return (slots.dt.minute % step_minutes == 0) & (slots.dt.second == 0)
+
+
+def _empty_panel(first: pd.Timestamp, last: pd.Timestamp, carparks: np.ndarray,
+                 step_minutes: int) -> Panel:
+    times = pd.date_range(first, last, freq=f"{step_minutes}min")
+    free = np.full((len(times), len(carparks)), np.nan, dtype=np.float32)
+    return Panel(times, carparks, free, np.full_like(free, np.nan), step_minutes)
+
+
+def _fill(panel: Panel, df: pd.DataFrame) -> None:
+    """Write rows into the panel's arrays (rows off the grid are ignored)."""
+    slots = pd.to_datetime(df["slot"])
+    keep = _on_grid(slots, panel.step_minutes).to_numpy()
+    ti = ((slots - panel.times[0]) // pd.Timedelta(minutes=panel.step_minutes)).to_numpy()
+    names = df["carpark"].astype(str).to_numpy()
+    ci = np.minimum(np.searchsorted(panel.carparks, names), len(panel.carparks) - 1)
+    keep = keep & (ti >= 0) & (ti < len(panel.times)) & (panel.carparks[ci] == names)
+    panel.free[ti[keep], ci[keep]] = df["lots_available"].to_numpy(dtype=np.float32)[keep]
+    panel.total[ti[keep], ci[keep]] = df["total_lots"].to_numpy(dtype=np.float32)[keep]
+
+
 def panel_from_frame(df: pd.DataFrame, step_minutes: int = 15) -> Panel:
     """Build a Panel from rows with ``slot, carpark, lots_available, total_lots``."""
     slots = pd.to_datetime(df["slot"])
-    on_grid = (slots.dt.minute % step_minutes == 0) & (slots.dt.second == 0)
-    df, slots = df.loc[on_grid], slots.loc[on_grid]
-    if df.empty:
+    slots = slots[_on_grid(slots, step_minutes)]
+    if slots.empty:
         raise ValueError("no rows on the time grid")
-    times = pd.date_range(slots.min(), slots.max(), freq=f"{step_minutes}min")
-    carparks, ci = np.unique(df["carpark"].astype(str).to_numpy(), return_inverse=True)
-    ti = ((slots - times[0]) // pd.Timedelta(minutes=step_minutes)).to_numpy()
-    free = np.full((len(times), len(carparks)), np.nan, dtype=np.float32)
-    total = np.full_like(free, np.nan)
-    free[ti, ci] = df["lots_available"].to_numpy(dtype=np.float32)
-    total[ti, ci] = df["total_lots"].to_numpy(dtype=np.float32)
-    return Panel(times, carparks, free, total, step_minutes)
+    carparks = np.unique(df["carpark"].astype(str).to_numpy())
+    panel = _empty_panel(slots.min(), slots.max(), carparks, step_minutes)
+    _fill(panel, df)
+    return panel
 
 
-def load_panel(path: Path, step_minutes: int = 15, **clean_kwargs) -> Panel:
-    df = pd.read_parquet(path, columns=["slot", "snapshot_ts", "carpark", "lots_available",
-                                        "total_lots", "update_age_s"])
-    return panel_from_frame(clean_snapshots(df, **clean_kwargs), step_minutes)
+def load_panel(path: Path, step_minutes: int = 15, batch_rows: int = 2_000_000,
+               **clean_kwargs) -> Panel:
+    """Stream a backfill Parquet file into a Panel, cleaning each batch.
+
+    A year of 15-minute history is about 70 million rows. Reading it in
+    batches keeps memory near the size of the panel itself.
+    """
+    import pyarrow.parquet as pq
+
+    columns = ["slot", "snapshot_ts", "carpark", "lots_available", "total_lots", "update_age_s"]
+    pf = pq.ParquetFile(path)
+    first = last = None
+    names: set[str] = set()
+    for batch in pf.iter_batches(batch_size=batch_rows, columns=["slot", "carpark"]):
+        df = batch.to_pandas()
+        slots = pd.to_datetime(df["slot"])
+        slots = slots[_on_grid(slots, step_minutes)]
+        if not slots.empty:
+            first = slots.min() if first is None else min(first, slots.min())
+            last = slots.max() if last is None else max(last, slots.max())
+        names.update(df["carpark"].astype(str).unique())
+    if first is None:
+        raise ValueError("no rows on the time grid")
+    panel = _empty_panel(first, last, np.array(sorted(names)), step_minutes)
+    for batch in pf.iter_batches(batch_size=batch_rows, columns=columns):
+        _fill(panel, clean_snapshots(batch.to_pandas(), **clean_kwargs))
+    return panel
 
 
 def select_carparks(panel: Panel, min_total: int = 20, min_distinct: int = 4,
@@ -100,7 +142,8 @@ def select_carparks(panel: Panel, min_total: int = 20, min_distinct: int = 4,
     observed = ~np.isnan(panel.free)
     slots_with_data = max(int(observed.any(axis=1).sum()), 1)
     coverage = observed.sum(axis=0) / slots_with_data
-    with np.errstate(all="ignore"):
+    with warnings.catch_warnings():  # all-NaN columns are dropped below anyway
+        warnings.simplefilter("ignore", RuntimeWarning)
         cap = np.nanmedian(np.where(observed, panel.total, np.nan), axis=0)
     distinct = np.array([len(np.unique(col[~np.isnan(col)])) for col in panel.free.T])
     keep = (coverage >= min_coverage) & (np.nan_to_num(cap) >= min_total) & (distinct >= min_distinct)

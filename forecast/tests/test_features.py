@@ -24,6 +24,20 @@ def test_panel_places_rows_on_a_regular_grid(rows):
     assert p.free[t, c] == r["lots_available"] and p.total[t, c] == r["total_lots"]
 
 
+def test_streamed_load_matches_in_memory_build(rows, tmp_path):
+    rows = rows.copy()
+    rows.loc[3, "update_age_s"] = 7200  # cleaning applies while streaming too
+    path = tmp_path / "history.parquet"
+    rows.to_parquet(path)
+    streamed = ft.load_panel(path, batch_rows=1000)
+    direct = ft.panel_from_frame(ft.clean_snapshots(rows))
+    assert (streamed.times == direct.times).all()
+    assert list(streamed.carparks) == list(direct.carparks)
+    np.testing.assert_array_equal(streamed.free, direct.free)
+    np.testing.assert_array_equal(streamed.total, direct.total)
+    assert np.isnan(streamed.free[3, 0])
+
+
 def test_clean_drops_stale_snapshots_and_frozen_readings(rows):
     rows = rows.copy()
     rows.loc[0, "snapshot_ts"] = rows.loc[0, "slot"] - pd.Timedelta(hours=2)  # feed was stale
