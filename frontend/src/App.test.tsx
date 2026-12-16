@@ -1669,3 +1669,86 @@ describe('App arrival forecast', () => {
     })
   })
 })
+
+describe('App Trip mode', () => {
+  const live = (id: string, address: string, distance_m: number, lots_available: number | null) => ({
+    ...carpark(id, address),
+    distance_m,
+    lots_available,
+  })
+
+  const backend = (carparks: ReturnType<typeof live>[], forecastLots: Record<string, number>) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input))
+      if (url.pathname === '/api/carparks') return okJson(carparks, liveHeaders(Date.now() + 60_000))
+      if (url.pathname === '/api/forecast') {
+        const at = url.searchParams.get('arrive') ?? ''
+        return okJson({
+          forecasts: url.searchParams
+            .getAll('carpark')
+            .filter((id) => id in forecastLots)
+            .map((id) => ({ carpark: id, lots_available: forecastLots[id], at })),
+        })
+      }
+      return okJson([])
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  const panel = () => document.querySelector<HTMLElement>('[data-trip-panel]')
+
+  it('starts a trip from Go on a phone card, which still opens Google Maps', async () => {
+    stubPhone()
+    backend([live('cp-1', 'Carpark 1', 120, 62)], { 'cp-1': 55 })
+    render(<App />)
+    await screen.findByText('Carpark 1')
+    expect(panel()).toBeNull()
+
+    const go = screen.getByRole('link', { name: 'Go to Carpark 1 with Google Maps' })
+    expect(go).toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&destination=1.37,103.85')
+    expect(go).toHaveAttribute('target', '_blank')
+    fireEvent.click(go)
+
+    expect(panel()).not.toBeNull()
+    expect(within(panel()!).getByText('Carpark 1')).toBeInTheDocument()
+    // The card's count at once; the forecast for the trip's arrival after its check.
+    expect(panel()!.querySelector('[data-led-tile]')?.textContent).toContain('062')
+    await vi.waitFor(() => expect(panel()!.dataset.outlook).toBe('good'))
+    const stored = JSON.parse(localStorage.getItem('ehparkleh:trip') ?? 'null')
+    expect(stored).toMatchObject({ v: 1, nav: 'gmaps', carpark: { id: 'cp-1', title: 'Carpark 1' } })
+  })
+
+  it('starts a Waze trip from the opened card, and ends on End', async () => {
+    stubPhone()
+    backend([live('cp-1', 'Carpark 1', 120, 62)], {})
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Carpark 1' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Waze' }))
+    expect(JSON.parse(localStorage.getItem('ehparkleh:trip') ?? 'null')?.nav).toBe('waze')
+
+    fireEvent.click(within(panel()!).getByRole('button', { name: 'End trip to Carpark 1' }))
+    expect(panel()).toBeNull()
+    expect(localStorage.getItem('ehparkleh:trip')).toBeNull()
+  })
+
+  it('brings a running trip back after a reload, in the desktop rail too', async () => {
+    backend([live('cp-1', 'Carpark 1', 120, 62)], { 'cp-1': 3 })
+    localStorage.setItem(
+      'ehparkleh:trip',
+      JSON.stringify({
+        v: 1,
+        carpark: { id: 'cp-1', title: 'Carpark 1', lat: 1.37, lon: 103.85 },
+        nav: 'gmaps',
+        startedAt: Date.now(),
+        arrive: Date.now() + 20 * 60_000,
+        reading: null,
+        warned: false,
+        warning: null,
+      }),
+    )
+    const { container } = render(<App />)
+    expect(container.querySelector('[data-rail] [data-trip-panel]')).not.toBeNull()
+    await vi.waitFor(() => expect(panel()!.dataset.outlook).toBe('full'))
+  })
+})

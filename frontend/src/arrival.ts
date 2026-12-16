@@ -25,8 +25,22 @@ const STEP_MS = ARRIVAL_STEP_MIN * 60_000
  * null when the distance is unusable or the trip too long to forecast.
  */
 export function estimateArrival(distanceM: number, now: number = Date.now()): number | null {
-  if (!Number.isFinite(distanceM) || distanceM < 0) return null
-  const minutes = SETTING_OFF_MIN + (distanceM / 1000) * MIN_PER_KM
-  if (minutes > MAX_ARRIVAL_MIN) return null
+  const minutes = tripMinutes(distanceM)
+  if (minutes === null || minutes > MAX_ARRIVAL_MIN) return null
   return Math.ceil((now + minutes * 60_000) / STEP_MS) * STEP_MS
+}
+
+/**
+ * The same estimate with no two-hour cap, for Trip mode: a long trip still
+ * needs an arrival time to end itself by, even before it can be forecast.
+ */
+export function estimateTripArrival(distanceM: number, now: number = Date.now()): number | null {
+  const minutes = tripMinutes(distanceM)
+  if (minutes === null) return null
+  return Math.ceil((now + minutes * 60_000) / STEP_MS) * STEP_MS
+}
+
+function tripMinutes(distanceM: number): number | null {
+  if (!Number.isFinite(distanceM) || distanceM < 0) return null
+  return SETTING_OFF_MIN + (distanceM / 1000) * MIN_PER_KM
 }

@@ -20,6 +20,7 @@ import { freeParkingHeadline, parseFreeParking } from '@/rules'
 import { gmapsHref, wazeHref } from '@/navLinks'
 import { shortPrice } from '@/pricing'
 import type { FeedFreshness } from '@/freshness'
+import type { NavApp } from '@/trip'
 import type { ParkingEntry } from '@/types'
 
 // The phone's carpark card. The live count is the hero: a gantry-board number
@@ -41,6 +42,8 @@ interface Props {
   evFreshness?: FeedFreshness
   /** The feed could not be reached: counts read `~060` and the tag SAVED. */
   stale?: boolean
+  /** Directions were opened for this carpark: Trip mode starts. */
+  onGo?: (id: string, nav: NavApp) => void
 }
 
 function fmtDistance(m: number): string {
@@ -62,8 +65,9 @@ const FRESHNESS_WORDS: Record<FeedFreshness, string> = {
 }
 
 // The gantry-board tile. A carpark with no feed gets an unlit board reading
-// `---` and NO DATA rather than a number we cannot back.
-function LedTile({
+// `---` and NO DATA rather than a number we cannot back. The Trip panel wears
+// the same tile.
+export function LedTile({
   available,
   total,
   freshness,
@@ -134,15 +138,31 @@ function LedTile({
 }
 
 // The compact go-action. Opens Google Maps directions, like "Confirm ah"
-// always did; the opened card carries the full "Confirm ah" button.
-function GoLink({ lat, lon, title, muted }: { lat: number; lon: number; title: string; muted: boolean }) {
+// always did; the opened card carries the full "Confirm ah" button. Either
+// one, or Waze, also starts Trip mode for the carpark.
+function GoLink({
+  lat,
+  lon,
+  title,
+  muted,
+  onGo,
+}: {
+  lat: number
+  lon: number
+  title: string
+  muted: boolean
+  onGo?: () => void
+}) {
   return (
     <a
       href={gmapsHref(lat, lon)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Go to ${title} with Google Maps`}
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation()
+        onGo?.()
+      }}
       className={cn(
         'pointer-events-auto inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[12px] px-3.5 font-display text-[15px] font-extrabold transition-colors',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -165,6 +185,7 @@ function MobileCarparkCardImpl({
   availabilityFreshness = 'fresh',
   evFreshness = 'fresh',
   stale = false,
+  onGo,
 }: Props) {
   const title = entry.source === 'osm' ? entry.name : entry.address
   const available = entry.source === 'hdb' ? entry.lots_available : null
@@ -251,7 +272,13 @@ function MobileCarparkCardImpl({
             {entry.source === 'hdb' && <ForecastLine forecast={entry.forecast} className="mt-0.5" />}
           </div>
           {!selected && (
-            <GoLink lat={entry.lat} lon={entry.lon} title={title} muted={noCount || full} />
+            <GoLink
+              lat={entry.lat}
+              lon={entry.lon}
+              title={title}
+              muted={noCount || full}
+              onGo={onGo && (() => onGo(entry.id, 'gmaps'))}
+            />
           )}
         </div>
 
@@ -303,8 +330,13 @@ function MobileCarparkCardImpl({
             <div className="flex items-center justify-end gap-1 border-t border-hairline pt-2.5">
               <StarButton active={isFavourite} onClick={() => onToggleFavourite(entry.id)} />
               <ShareButton name={title} lat={entry.lat} lon={entry.lon} />
-              <NavLink href={wazeHref(entry.lat, entry.lon)} label="Waze" icon={Navigation2} />
-              <NavigateCta lat={entry.lat} lon={entry.lon} />
+              <NavLink
+                href={wazeHref(entry.lat, entry.lon)}
+                label="Waze"
+                icon={Navigation2}
+                onGo={onGo && (() => onGo(entry.id, 'waze'))}
+              />
+              <NavigateCta lat={entry.lat} lon={entry.lon} onGo={onGo && (() => onGo(entry.id, 'gmaps'))} />
             </div>
           </div>
         )}
