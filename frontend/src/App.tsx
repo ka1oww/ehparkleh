@@ -1302,6 +1302,7 @@ export default function App() {
                 availabilityFreshness={feedFreshness.availability}
                 fitPaddingTop={shellBox.controlsBottom}
                 observeResize
+                compactCredits
               />
             </Suspense>
           </section>
