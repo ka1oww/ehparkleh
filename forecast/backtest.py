@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -362,6 +363,10 @@ def main(argv=None) -> int:
     print(f"panel: {len(panel.times)} slots x {len(panel.carparks)} carparks")
     cfg = ModelConfig(train_rows=a.train_rows, max_iter=a.max_iter)
     results = run_backtest(panel, [int(x) for x in a.horizons.split(",")], cfg, a.folds, a.min_train_days)
+    if not any(r["folds"] for r in results["horizons"].values()):
+        print(f"not enough history: no test folds with --min-train-days {a.min_train_days}; "
+              "load more history or lower --min-train-days", file=sys.stderr)
+        return 1
     results["config"] = vars(cfg)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "results.json").write_text(json.dumps(results, indent=2, default=float))
