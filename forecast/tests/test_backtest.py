@@ -93,10 +93,10 @@ def test_end_to_end_on_synthetic_history(long_panel):
     assert "| Model (median) |" in bt.markdown_report(res)
 
 
-@pytest.mark.skipif(not (FIXTURES / "sample_history.parquet").exists(), reason="no sample fixture")
 def test_end_to_end_on_real_sample():
+    """Six weeks of real 15-minute history for 12 carparks (see docs/forecast-backtest.md)."""
     panel = ft.select_carparks(ft.load_panel(FIXTURES / "sample_history.parquet"))
-    assert len(panel.carparks) >= 5
+    assert len(panel.carparks) == 12 and panel.step_minutes == 15
     cfg = bt.ModelConfig(train_rows=20_000, max_iter=30)
     res = bt.run_backtest(panel, (30, 60), cfg, min_train_days=14, log=lambda *_: None)
     for horizon in ("30", "60"):
