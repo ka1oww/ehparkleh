@@ -1,6 +1,6 @@
 # Arrival forecast: a backtest on a year of history
 
-EhParkLeh shows the live lot count. A driver 30 minutes away really wants the count when they arrive. This note asks whether that count can be forecast better than by assuming it stays the same, using one year of public history. It is research only: the app does not show any forecast.
+EhParkLeh shows the live lot count. A driver 30 minutes away really wants the count when they arrive. This note asks whether that count can be forecast better than by assuming it stays the same, using one year of public history. The app now shows this model's forecast on each HDB card; how it is served is in [`arrival-forecast.md`](arrival-forecast.md).
 
 ## Bottom line
 

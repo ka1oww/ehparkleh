@@ -41,3 +41,94 @@ export function formatForecastTime(at: number): string {
   const period = (parts.find((p) => p.type === 'dayPeriod')?.value ?? '').toLowerCase().replace(/\W/g, '')
   return `${hour}.${minute}${period}`
 }
+
+// ---------------------------------------------------------------------------
+// Fetching
+// ---------------------------------------------------------------------------
+
+/** The backend answers for at most this many carparks per request. */
+export const FORECAST_BATCH = 60
+/**
+ * A forecast that has not come back by now is not worth waiting for: the card
+ * already shows the live count, and the line simply stays away.
+ */
+export const FORECAST_TIMEOUT_MS = 30_000
+
+/** A carpark and when the driver would arrive there. */
+export interface ForecastRequest {
+  id: string
+  arrive: number
+}
+
+/**
+ * Ask /api/forecast for each carpark at its arrival time. Returns forecasts by
+ * carpark id, holding only the ones the backend vouched for: any failed,
+ * malformed or missing answer leaves that carpark out, so its card shows no
+ * line. Never throws.
+ */
+export async function fetchForecasts(
+  apiBase: string,
+  requests: ForecastRequest[],
+  signal?: AbortSignal,
+): Promise<Record<string, CarparkForecast>> {
+  const byArrival = new Map<number, string[]>()
+  for (const r of requests) {
+    const ids = byArrival.get(r.arrive) ?? []
+    ids.push(r.id)
+    byArrival.set(r.arrive, ids)
+  }
+  const batches: { arrive: number; ids: string[] }[] = []
+  for (const [arrive, ids] of byArrival) {
+    for (let i = 0; i < ids.length; i += FORECAST_BATCH) {
+      batches.push({ arrive, ids: ids.slice(i, i + FORECAST_BATCH) })
+    }
+  }
+  const results = await Promise.all(batches.map((b) => fetchBatch(apiBase, b.ids, b.arrive, signal)))
+  return Object.assign({}, ...results)
+}
+
+async function fetchBatch(
+  apiBase: string,
+  ids: string[],
+  arrive: number,
+  signal?: AbortSignal,
+): Promise<Record<string, CarparkForecast>> {
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  const timeout = setTimeout(cancel, FORECAST_TIMEOUT_MS)
+  if (signal?.aborted) cancel()
+  else signal?.addEventListener('abort', cancel, { once: true })
+  try {
+    const params = new URLSearchParams()
+    for (const id of ids) params.append('carpark', id)
+    params.set('arrive', new Date(arrive).toISOString())
+    const response = await fetch(`${apiBase}/api/forecast?${params.toString()}`, {
+      signal: controller.signal,
+    })
+    if (!response.ok) return {}
+    return readForecastResponse(await response.json(), new Set(ids))
+  } catch {
+    return {}
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', cancel)
+  }
+}
+
+/** The forecasts in an /api/forecast body, for the carparks asked about only. */
+export function readForecastResponse(
+  body: unknown,
+  asked: Set<string>,
+): Record<string, CarparkForecast> {
+  const out: Record<string, CarparkForecast> = {}
+  const items = (body as { forecasts?: unknown } | null)?.forecasts
+  if (!Array.isArray(items)) return out
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue
+    const { carpark, lots_available, at } = item as Record<string, unknown>
+    if (typeof carpark !== 'string' || !asked.has(carpark)) continue
+    if (typeof lots_available !== 'number' || typeof at !== 'string') continue
+    out[carpark] = { lots_available, at }
+  }
+  return out
+}

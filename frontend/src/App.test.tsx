@@ -1544,3 +1544,128 @@ describe('App on a phone', () => {
     expect(screen.getByRole('button', { name: 'Filters, 1 more in use' })).toBeInTheDocument()
   })
 })
+
+describe('App arrival forecast', () => {
+  const live = (id: string, address: string, distance_m: number, lots_available: number | null) => ({
+    ...carpark(id, address),
+    distance_m,
+    lots_available,
+  })
+
+  // A backend that forecasts `lots` for each carpark it knows, at the arrival
+  // time it was asked about, and records every forecast request.
+  const backend = (
+    carparks: ReturnType<typeof live>[],
+    forecast: (url: URL) => Promise<unknown> | unknown,
+  ) => {
+    const forecastUrls: URL[] = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input))
+      if (url.pathname === '/api/carparks') return okJson(carparks, liveHeaders(Date.now() + 60_000))
+      if (url.pathname === '/api/forecast') {
+        forecastUrls.push(url)
+        return forecast(url)
+      }
+      return okJson([])
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return forecastUrls
+  }
+
+  const answer = (lots: Record<string, number>) => (url: URL) => {
+    const at = url.searchParams.get('arrive') ?? ''
+    return okJson({
+      origin: at,
+      at,
+      forecasts: url.searchParams
+        .getAll('carpark')
+        .filter((id) => id in lots)
+        .map((id) => ({ carpark: id, lots_available: lots[id], p10: lots[id] - 5, p90: lots[id] + 5, at })),
+      unavailable: [],
+      model_version: 1,
+      history_to: '2026-12-14 23:45:00',
+    })
+  }
+
+  const lineFor = (title: string) =>
+    screen
+      .getByText(title)
+      .closest('[data-entry-id]')
+      ?.querySelector('[data-forecast-line]') ?? null
+
+  it('puts the forecast on its own line under the live count, tagged FORECAST', async () => {
+    stubPhone()
+    const asked = backend(
+      [live('cp-1', 'Carpark 1', 120, 62), live('cp-2', 'Carpark 2', 300, null)],
+      answer({ 'cp-1': 55 }),
+    )
+    const before = Date.now()
+    const { container } = render(<App />)
+    await screen.findByText('Carpark 1')
+    const line = await vi.waitFor(() => {
+      const found = lineFor('Carpark 1')
+      if (!found) throw new Error('no forecast line yet')
+      return found
+    })
+
+    expect(line.textContent).toMatch(/^Forecast: About 55 at \d{1,2}\.\d{2}(am|pm)FORECAST$/)
+    // The live count stays the hero.
+    expect(container.querySelector('[data-entry-id="cp-1"] [data-led-tile]')?.textContent).toContain('062')
+    // Only carparks with a live count are asked about, all at one arrival time,
+    // estimated from the distance and rounded up to 5 minutes.
+    expect(asked).toHaveLength(1)
+    expect(asked[0].searchParams.getAll('carpark')).toEqual(['cp-1'])
+    const arrive = Date.parse(asked[0].searchParams.get('arrive') ?? '')
+    expect(arrive % (5 * 60_000)).toBe(0)
+    expect(arrive).toBeGreaterThanOrEqual(before + 5 * 60_000)
+    expect(arrive).toBeLessThanOrEqual(Date.now() + 11 * 60_000)
+    expect(lineFor('Carpark 2')).toBeNull()
+  })
+
+  it('shows no line for a carpark the backend has no forecast for', async () => {
+    stubPhone()
+    backend([live('cp-1', 'Carpark 1', 120, 62), live('cp-3', 'Carpark 3', 150, 30)], answer({ 'cp-1': 55 }))
+    render(<App />)
+    await vi.waitFor(() => {
+      if (!lineFor('Carpark 1')) throw new Error('no forecast line yet')
+    })
+    expect(lineFor('Carpark 3')).toBeNull()
+  })
+
+  it.each([
+    ['answers with an error', () => ({ ok: false, status: 503, headers: new Headers(), json: async () => ({}) })],
+    ['cannot be reached', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['answers with something else', () => okJson({ forecasts: [{ carpark: 'cp-1', lots_available: 'lots' }] })],
+  ])('shows no line, and no guess, when the forecast %s', async (_, forecast) => {
+    stubPhone()
+    const asked = backend([live('cp-1', 'Carpark 1', 120, 62)], forecast)
+    const { container } = render(<App />)
+    await screen.findByText('Carpark 1')
+    await vi.waitFor(() => expect(asked).toHaveLength(1))
+    await act(async () => {})
+    expect(container.querySelector('[data-forecast-line]')).toBeNull()
+    expect(screen.queryByText('FORECAST')).not.toBeInTheDocument()
+    expect(container.querySelector('[data-led-tile]')?.textContent).toContain('062')
+  })
+
+  it('estimates the arrival from where Near me found the driver, on desktop too', async () => {
+    const asked = backend([live('cp-1', 'Carpark 1', 120, 62)], answer({ 'cp-1': 55 }))
+    const { getCurrentPosition } = await import('./geo')
+    // About 10 km from the carpark at (1.37, 103.85): a drive of half an hour.
+    vi.mocked(getCurrentPosition).mockResolvedValueOnce({ lat: 1.37, lon: 103.94 })
+    render(<App />)
+    await screen.findByText('Carpark 1')
+    await vi.waitFor(() => expect(asked).toHaveLength(1))
+
+    const before = Date.now()
+    fireEvent.click(screen.getByRole('button', { name: /near me/i }))
+    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    const arrive = Date.parse(asked[1].searchParams.get('arrive') ?? '')
+    expect(arrive).toBeGreaterThanOrEqual(before + 30 * 60_000)
+    expect(arrive).toBeLessThanOrEqual(Date.now() + 36 * 60_000)
+    // Desktop reuses the phone card, so the line shows there as well.
+    await vi.waitFor(() => {
+      if (!lineFor('Carpark 1')) throw new Error('no forecast line yet')
+    })
+  })
+})
