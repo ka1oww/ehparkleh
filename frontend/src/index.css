@@ -84,6 +84,13 @@
   --brand-bar: #1c6e4a;
   --brand-bar-foreground: #fff8ea;
 
+  /* Logo A: the parking-sign tile and the "Park" in the name. By day the
+     favicon's kaya tile with a cream P; at night an LED-green tile with a
+     dark P, lit like the lot counts. */
+  --brand-tile: #1c6e4a;
+  --brand-tile-ink: #fff8ea;
+  --brand-accent: #1c6e4a;
+
   /* Availability semantics, on light surfaces. */
   --avail-free: #1c6e4a;
   --avail-some: #e8a020;
@@ -163,6 +170,10 @@
 
     --brand-bar: #14523a;
 
+    --brand-tile: #4ce28a;
+    --brand-tile-ink: #0d0f0c;
+    --brand-accent: #4ce28a;
+
     --avail-free: #4ce28a;
     --avail-some: #e8a020;
     --avail-full: #ff6157;
@@ -222,6 +233,7 @@
 
   --color-brand-bar: var(--brand-bar);
   --color-brand-bar-foreground: var(--brand-bar-foreground);
+  --color-brand-accent: var(--brand-accent);
 
   --color-avail-free: var(--avail-free);
   --color-avail-some: var(--avail-some);
@@ -288,21 +300,6 @@
   .font-data {
     font-family: var(--font-mono);
     font-feature-settings: "tnum" 1;
-  }
-}
-
-/* ------------------------------------------------------------------ *
- * The desktop rail. Desktop.dc.html drops the green signboard bar: from
- * the sidebar breakpoint the whole rail is cream, with the navy ERP
- * lockup carrying the mark. Re-pointing the two brand-bar tokens here
- * moves the header and everything styled against it (the Near me
- * button, the coffee link) onto that ground in one move, instead of a
- * second set of colour classes on each control.
- * ------------------------------------------------------------------ */
-@media (min-width: 768px) {
-  .app-sidebar {
-    --brand-bar: var(--background);
-    --brand-bar-foreground: var(--ink);
   }
 }
 
@@ -631,4 +628,144 @@
   background: rgba(42, 35, 32, 0.45);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+/* The filters sheet rises from the bottom of a phone; on a wide window it is
+   a centred card, as the rail's search pill opens it. */
+@media (min-width: 768px) {
+  .filters-dialog {
+    margin: auto;
+    border-radius: 22px;
+    box-shadow: 0 24px 60px rgba(42, 35, 32, 0.3);
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * The desktop rail: liquid glass floating over a full-width map.
+ *
+ * All of the glass is in these custom properties, so the night glass and
+ * the solid fallback below each only re-point them. The cards stay mostly
+ * opaque so a count never sits on a busy patch of map.
+ * ------------------------------------------------------------------ */
+.glass-rail {
+  --glass-bg: linear-gradient(160deg, rgba(255, 252, 244, 0.34), rgba(255, 248, 234, 0.14));
+  --glass-blur: blur(9px) saturate(1.8) brightness(1.04);
+  --glass-edge: rgba(255, 255, 255, 0.75);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.25),
+    0 24px 60px rgba(42, 35, 32, 0.28), 0 2px 8px rgba(42, 35, 32, 0.12);
+  --glass-pill: rgba(255, 255, 255, 0.55);
+  --glass-pill-edge: rgba(255, 255, 255, 0.85);
+  --glass-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 14px rgba(42, 35, 32, 0.1);
+  --glass-chip: rgba(255, 255, 255, 0.42);
+  --glass-chip-edge: rgba(255, 255, 255, 0.85);
+  --glass-chip-on: rgba(28, 110, 74, 0.92);
+  --glass-card: rgba(255, 255, 255, 0.78);
+  --glass-card-edge: rgba(255, 255, 255, 0.9);
+  --glass-card-shadow: 0 1px 2px rgba(42, 35, 32, 0.06);
+  --glass-inner-blur: blur(12px);
+
+  color: var(--ink);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-rail .glass-pill {
+  background: var(--glass-pill);
+  border-color: var(--glass-pill-edge);
+  box-shadow: var(--glass-pill-shadow);
+  -webkit-backdrop-filter: var(--glass-inner-blur);
+  backdrop-filter: var(--glass-inner-blur);
+}
+
+.glass-rail .rail-chip {
+  background: var(--glass-chip);
+  border-color: var(--glass-chip-edge);
+  color: var(--ink);
+  -webkit-backdrop-filter: var(--glass-inner-blur);
+  backdrop-filter: var(--glass-inner-blur);
+}
+.glass-rail .rail-chip:hover:not([aria-pressed="true"]) {
+  background: var(--glass-card);
+}
+.glass-rail .rail-chip[aria-pressed="true"] {
+  background: var(--glass-chip-on);
+  border-color: var(--glass-chip-on);
+  color: #fff8ea;
+}
+
+/* The cards and every state that stands in for them: the saved list, the
+   welcome and no-results boards, the offline and failed-search notes. */
+.glass-rail [data-entry-id],
+.glass-rail [data-saved-card],
+.glass-rail [data-empty-state],
+.glass-rail .rail-card {
+  background: var(--glass-card);
+  box-shadow: var(--glass-card-shadow);
+  -webkit-backdrop-filter: var(--glass-inner-blur);
+  backdrop-filter: var(--glass-inner-blur);
+}
+.glass-rail [data-entry-id]:not([data-selected]),
+.glass-rail [data-saved-card]:not([data-selected]),
+.glass-rail .rail-card {
+  border-color: var(--glass-card-edge);
+}
+.glass-rail [data-empty-state] {
+  border: 1.5px solid var(--glass-card-edge);
+  border-radius: 16px;
+  padding-top: 2.5rem;
+  padding-bottom: 2.5rem;
+}
+
+/* Night glass: a smoked green-black tint over the dark map tiles. */
+@media (prefers-color-scheme: dark) {
+  .glass-rail {
+    --glass-bg: linear-gradient(160deg, rgba(32, 36, 31, 0.55), rgba(23, 26, 23, 0.35));
+    --glass-blur: blur(10px) saturate(1.4);
+    --glass-edge: rgba(255, 255, 255, 0.13);
+    --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 60px rgba(0, 0, 0, 0.55);
+    --glass-pill: rgba(32, 36, 31, 0.6);
+    --glass-pill-edge: rgba(255, 255, 255, 0.14);
+    --glass-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    --glass-chip: rgba(32, 36, 31, 0.5);
+    --glass-chip-edge: rgba(255, 255, 255, 0.14);
+    --glass-chip-on: rgba(28, 110, 74, 0.95);
+    --glass-card: rgba(32, 36, 31, 0.84);
+    --glass-card-edge: rgba(255, 255, 255, 0.1);
+    --glass-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --hairline: rgba(255, 255, 255, 0.09);
+  }
+}
+
+/* No glass where it is unwanted or cannot be drawn: a solid panel, the
+   app's own background and cards, still floating over the map. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-rail {
+    --glass-bg: var(--background);
+    --glass-blur: none;
+    --glass-edge: var(--hairline);
+    --glass-pill: var(--card);
+    --glass-pill-edge: var(--hairline);
+    --glass-chip: var(--card);
+    --glass-chip-edge: var(--hairline);
+    --glass-chip-on: var(--primary);
+    --glass-card: var(--card);
+    --glass-card-edge: var(--hairline);
+    --glass-inner-blur: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-rail {
+    --glass-bg: var(--background);
+    --glass-edge: var(--hairline);
+    --glass-pill: var(--card);
+    --glass-pill-edge: var(--hairline);
+    --glass-chip: var(--card);
+    --glass-chip-edge: var(--hairline);
+    --glass-chip-on: var(--primary);
+    --glass-card: var(--card);
+    --glass-card-edge: var(--hairline);
+  }
 }

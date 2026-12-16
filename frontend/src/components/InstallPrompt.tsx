@@ -10,6 +10,27 @@ import { markInstallPromptShown, useInstallPrompt } from '@/useInstallPrompt'
 // On a phone it is a one-time prompt: pass `once` with whether it was shown on
 // an earlier visit (read once per page load), and it appears on one visit only,
 // then never again, dismissed or not.
+// The desktop rail's quiet footer link. It appears only where the browser can
+// actually install the app from a click (Chrome and Edge fire
+// beforeinstallprompt), and goes once the app is installed.
+export function InstallLink({ className }: { className?: string }) {
+  const { installed, canPromptInstall, promptInstall } = useInstallPrompt()
+  if (installed || !canPromptInstall) return null
+  return (
+    <button
+      type="button"
+      onClick={promptInstall}
+      className={cn(
+        'inline-flex min-h-10 items-center gap-1.5 rounded-md px-1 text-xs font-semibold text-slate-body transition-colors hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        className,
+      )}
+    >
+      <Download className="size-3.5" aria-hidden="true" />
+      Install the app
+    </button>
+  )
+}
+
 export function InstallPrompt({
   once = false,
   shownBefore = false,

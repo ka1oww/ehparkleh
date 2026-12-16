@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { priceValue } from '@/pricing'
+import { priceValue, shortPrice } from '@/pricing'
 import type { Carpark, OsmParking, ParkingEntry, ResolvedRate } from '@/types'
 
 // A priced HDB carpark: only `rate` varies across these tests.
@@ -94,5 +94,42 @@ describe('priceValue', () => {
     expect(sorted[0]).toBe(priced)
     // Stable sort: ties on Infinity keep their original relative order.
     expect(sorted.slice(1)).toEqual([unknownHdb, osm(), unpricedHdb])
+  })
+})
+
+describe('shortPrice', () => {
+  it('turns a flat half-hour rate into one hourly price', () => {
+    // "$0.60 / 30 min (max $12/day)" on the list line is "$1.20/hr"; the cap
+    // and the day-by-day rates wait in the opened card.
+    expect(
+      shortPrice(hdb({ known: true, summary: '$0.60 / 30 min (max $12/day)', subsequent_half_hour: 0.6 })),
+    ).toBe('$1.20/hr')
+  })
+
+  it('says "first hr" when a first-hour price is published', () => {
+    expect(
+      shortPrice(
+        hdb({
+          known: true,
+          summary: '$1.07 first hour, then $0.32 per 1/2 hour (weekday)',
+          first_hour: 1.07,
+          subsequent_half_hour: 0.32,
+        }),
+      ),
+    ).toBe('$1.07 first hr')
+  })
+
+  it('says Free for a zero price instead of $0.00', () => {
+    expect(shortPrice(hdb({ known: true, subsequent_half_hour: 0 }))).toBe('Free')
+    expect(shortPrice(hdb({ known: true, first_hour: 0 }))).toBe('Free first hr')
+  })
+
+  it('falls back to the summary when a known rate carries no number', () => {
+    expect(shortPrice(hdb({ known: true, summary: 'Coupon parking' }))).toBe('Coupon parking')
+  })
+
+  it('has nothing to say for an unknown rate or an OSM pin', () => {
+    expect(shortPrice(hdb({}))).toBeNull()
+    expect(shortPrice(osm())).toBeNull()
   })
 })

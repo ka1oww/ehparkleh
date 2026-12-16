@@ -3,11 +3,9 @@ import { ChevronDown, Coffee, AlertCircle, ArrowRight, ArrowLeft, WifiOff, Loade
 import { getCurrentPosition } from './geo'
 import { cn } from '@/lib/utils'
 import { SearchBar } from '@/components/SearchBar'
-import { FilterBar } from '@/components/FilterBar'
 import { MAX_RADIUS } from '@/components/RadiusSelect'
-import { GantryLockup } from '@/components/GantryLockup'
+import { BrandLockup } from '@/components/BrandMark'
 import { SplashScreen } from '@/components/SplashScreen'
-import { CarparkCard } from '@/components/CarparkCard'
 import { MobileCarparkCard } from '@/components/MobileCarparkCard'
 import { ResultsSheet } from '@/components/ResultsSheet'
 import { sheetHeights, type SheetSnap } from './sheet'
@@ -18,7 +16,7 @@ import { StaleNotice, StaleFootnote } from '@/components/StaleNotice'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSavedCarparks, type SavedCarparkInput } from './useSavedCarparks'
 import { useRecentSearches } from './useRecentSearches'
-import { InstallPrompt } from '@/components/InstallPrompt'
+import { InstallLink, InstallPrompt } from '@/components/InstallPrompt'
 import { readInstallPromptShown } from './useInstallPrompt'
 import { activeFilterLabel } from './filterLabel'
 import { priceValue } from './pricing'
@@ -113,10 +111,9 @@ function metresBetween(aLat: number, aLon: number, bLat: number, bLon: number): 
   return 2 * R * Math.asin(Math.sqrt(x))
 }
 
-// 'best' (best bet first) is the phone's default order and is offered only
-// there; desktop keeps nearest first.
+// 'best' (best bet first) is the default order on the phone and on desktop.
 type SortKey = 'best' | 'distance' | 'availability' | 'price'
-type View = 'list' | 'map' | 'saved'
+type View = 'list' | 'saved'
 
 // What the list eyebrow says the order is. The artboard writes "NEAREST
 // FIRST"; the app can sort three ways, so the eyebrow has to tell the truth
@@ -133,12 +130,6 @@ function fmtRadius(m: number): string {
   return m >= 1000 ? `${m / 1000} km` : `${m} m`
 }
 
-// Distance, as the boards write it. Mirrors CarparkCard's own formatting.
-function fmtDistance(m: number): string {
-  return m >= 1000
-    ? `${new Intl.NumberFormat('en-SG', { maximumFractionDigits: 1 }).format(m / 1000)} km`
-    : `${m} m`
-}
 
 type SearchFilters = {
   radius: number
@@ -211,6 +202,10 @@ function savedInputFor(entry: ParkingEntry): SavedCarparkInput {
   }
 }
 
+// The floating glass rail's footprint on desktop: 16px inset plus 400px wide,
+// with 16px of air beside it. The legend and the map's framing start after it.
+const RAIL_CLEARANCE = 432
+
 function MapLegend() {
   const items = [
     { color: '#1C6E4A', label: 'Destination' },
@@ -219,10 +214,13 @@ function MapLegend() {
     { color: '#FF6157', label: 'Full' },
     { color: '#1D3A6B', label: 'You' },
   ]
-  // Leaflet's zoom control now lives top-right (see Map.tsx), so the legend
-  // keeps the top-left corner to itself and neither covers the other.
+  // Leaflet's zoom control lives top-right (see Map.tsx), and the glass rail
+  // floats over the map's left side, so the legend starts just past the rail.
   return (
-    <div className="pointer-events-none absolute top-3 left-3 z-[400] flex max-w-[calc(100%-5rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-md border-[1.5px] border-hairline bg-card/90 px-3 py-2 text-[11px] font-semibold text-slate-body shadow-sm backdrop-blur">
+    <div
+      data-map-legend=""
+      style={{ left: RAIL_CLEARANCE }}
+      className="pointer-events-none absolute top-4 z-[400] flex max-w-[calc(100%-432px-4.5rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-md border-[1.5px] border-hairline bg-card/90 px-3 py-2 text-[11px] font-semibold text-slate-body shadow-sm backdrop-blur">
       {items.map((it) => (
         <span key={it.label} className="inline-flex items-center gap-1.5">
           <span
@@ -236,8 +234,8 @@ function MapLegend() {
   )
 }
 
-// The parking-sign tile from the empty-state artboard. It is a sign, not a
-// logo: the captain has not picked a mark yet, so nothing here is branded.
+// The parking-sign tile from the empty-state artboard: a sign on a cream
+// panel, so it stays distinct from logo A's solid green tile.
 function SignTile({ className }: { className?: string }) {
   return (
     <div
@@ -330,14 +328,10 @@ export default function App() {
   const [searched, setSearched] = useState(false)
   const [booting, setBooting] = useState(true)
   const [selected, setSelected] = useState<string | null>(null)
-  // The order someone picked, if they picked one. Unpicked, a phone sorts best
-  // bet first and desktop nearest first; best bet is a phone-only choice.
+  // The order someone picked, if they picked one. Unpicked, both layouts sort
+  // best bet first, as the phone always has and the desktop rail now does.
   const [sortChoice, setSortChoice] = useState<SortKey | null>(null)
-  const sort: SortKey = isMobile
-    ? (sortChoice ?? 'best')
-    : sortChoice === null || sortChoice === 'best'
-      ? 'distance'
-      : sortChoice
+  const sort: SortKey = sortChoice ?? 'best'
   // What the phone's search pill calls the place on screen ("Bishan").
   const [placeLabel, setPlaceLabel] = useState<string | null>(null)
   const pendingLabelRef = useRef<string | null>(null)
@@ -818,15 +812,14 @@ export default function App() {
       })
   }
 
-  // Stable handler passed to memoised CarparkCard / Map: toggles the selected id.
-  // On a phone the map is already behind the sheet, so opening a card (from
-  // the nearby list or the saved one) brings the sheet to half-way, with the
-  // map and the pin above it, and stays on the list it was opened from.
+  // Stable handler passed to the memoised cards: toggles the selected id. The
+  // map is always on screen (behind the phone's sheet, beside the desktop
+  // rail), so opening a card stays on the list it was opened from; on a phone
+  // it also brings the sheet to half-way, with the map and the pin above it.
   const handleSelectEntry = useCallback(
     (id: string) => {
       setSelected((prev) => (prev === id ? null : id))
       if (isMobile) setSheetSnap('half')
-      else setView('map')
     },
     [isMobile],
   )
@@ -979,24 +972,10 @@ export default function App() {
     runSearch(c.lat, c.lon, { preserveResults: true })
   }, [runSearch])
 
-  // The sidebar's closing bar: the nearest carpark that actually has a lot in
-  // it. Distance, not a walk time — the app knows how far away a carpark is,
-  // not how fast this particular person walks there.
-  const nearestWithLots = useMemo(() => {
-    let best: Extract<ParkingEntry, { source: 'hdb' }> | null = null
-    for (const entry of allParking) {
-      if (entry.source !== 'hdb') continue
-      if (entry.lots_available === null || entry.lots_available <= 0) continue
-      if (!best || entry.distance_m < best.distance_m) best = entry
-    }
-    return best
-  }, [allParking])
-
   const showingSaved = view === 'saved'
-  const listHidden = view === 'map'
   // A phone with a place on screen gets the map-first layout: the map, a search
-  // pill and filter chips over it, and the results in a sheet. Before the first
-  // search, and on every width from md up, the layout is the column below.
+  // pill and filter chips over it, and the results in a sheet. Before its first
+  // search a phone gets the plain column; from md up it is the glass rail.
   const mobileResults = isMobile && center !== null
 
   const filterState = { category, freeSunPh, hasLots, hasEv, hasCarwash, radius }
@@ -1020,6 +999,7 @@ export default function App() {
   const pillRef = useRef<HTMLDivElement>(null)
   const topControlsRef = useRef<HTMLDivElement>(null)
   const sheetScrollRef = useRef<HTMLDivElement>(null)
+  const railScrollRef = useRef<HTMLDivElement>(null)
   const [shellBox, setShellBox] = useState({ height: 0, pillBottom: 64, controlsBottom: 120 })
   useLayoutEffect(() => {
     const shell = shellRef.current
@@ -1045,37 +1025,35 @@ export default function App() {
     [shellBox],
   )
 
-  // Bring an opened card to the top of the sheet, whichever way it was opened.
-  // Only the sheet's own list scrolls: scrollIntoView would also scroll the
-  // page, and the crawlable landing copy sits below the app.
+  // Bring an opened card into view, whichever way it was opened. On a phone it
+  // goes to the top of the sheet; in the desktop rail it moves only if a pin
+  // tap opened a card that is out of sight. Only the list itself scrolls:
+  // scrollIntoView would also scroll the page, and the crawlable landing copy
+  // sits below the app.
   useEffect(() => {
-    const list = sheetScrollRef.current
-    if (!mobileResults || !selected || !list) return
+    const list = mobileResults ? sheetScrollRef.current : isMobile ? null : railScrollRef.current
+    if (!selected || !list) return
     const card = Array.from(list.querySelectorAll<HTMLElement>('[data-entry-id]')).find(
       (el) => el.dataset.entryId === selected,
     )
     if (!card) return
-    const top = list.scrollTop + card.getBoundingClientRect().top - list.getBoundingClientRect().top - 4
+    const listBox = list.getBoundingClientRect()
+    const cardBox = card.getBoundingClientRect()
+    if (!mobileResults && cardBox.top >= listBox.top && cardBox.bottom <= listBox.bottom) return
+    const top = list.scrollTop + cardBox.top - listBox.top - 4
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     list.scrollTo?.({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
-  }, [mobileResults, selected])
+  }, [mobileResults, isMobile, selected])
 
-  // The kaya signboard's contents: the name, the coffee link and the search.
-  // On a phone with results it also opens over the map as "search again".
+  // The phone's kaya signboard: the name, the coffee link and the search.
+  // With results on screen it also opens over the map as "search again".
   const renderHeaderContent = (onClose?: () => void) => (
     <div className="mx-auto w-full max-w-screen-2xl px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
       <div className="flex items-center justify-between gap-3 pb-3">
         <div className="flex items-center gap-2.5">
-          {/* Mobile carries the name and nothing else: no tile, no
-              tagline, no second line under it. From md the sidebar's
-              full lockup (tiles plus dot-matrix tagline) says all of
-              that instead, so the wordmark steps back to a
-              screen-reader-only heading rather than repeating the
-              board beside it. */}
-          <GantryLockup size="sm" className="hidden md:inline-flex" />
-          <h1 className="font-display text-xl font-extrabold tracking-tight md:sr-only">
-            EhParkLeh
-          </h1>
+          {/* The phone carries the name and nothing else: no tile, no
+              second line under it. */}
+          <h1 className="font-display text-xl font-extrabold tracking-tight">EhParkLeh</h1>
         </div>
         <div className="flex items-center gap-1">
           <a
@@ -1085,8 +1063,8 @@ export default function App() {
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-brand-bar-foreground/25 bg-brand-bar-foreground/10 px-3 py-1.5 text-xs font-bold text-brand-bar-foreground transition-colors hover:bg-brand-bar-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel"
           >
             <Coffee className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline md:hidden lg:inline">Buy me a coffee</span>
-            <span className="sm:hidden md:inline lg:hidden">Coffee</span>
+            <span className="hidden sm:inline">Buy me a coffee</span>
+            <span className="sm:hidden">Coffee</span>
           </a>
           {onClose && (
             <button
@@ -1151,7 +1129,7 @@ export default function App() {
       )}
 
       {!mobile && (!loading || preserveResultsWhileLoading) && totalNearby > 0 && (
-        <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="flex items-center justify-between gap-2 px-0.5 pt-1">
           {/* Chrome carries `text-transform` into the accessibility tree,
               so the board eyebrow would be announced shouted, with its
               plural split across two text nodes. The live region carries
@@ -1167,16 +1145,22 @@ export default function App() {
             <span className="font-data tabular-nums">{totalNearby}</span>{' '}
             spot{totalNearby === 1 ? '' : 's'} · {SORT_EYEBROW[sort]}
           </p>
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+          {/* As on the phone: the eyebrow names the order in force, so the
+              control reads just "Sort", a native select laid invisibly over
+              the word. */}
+          <label className="relative -mr-1 inline-flex min-h-10 shrink-0 items-center gap-0.5 rounded-md px-2 text-sm font-extrabold text-link focus-within:ring-2 focus-within:ring-ring">
             Sort
+            <ChevronDown className="size-4" aria-hidden="true" />
             <select
+              aria-label="Sort"
               value={sort}
               onChange={(e) => setSortChoice(e.target.value as SortKey)}
-              className="min-h-11 rounded-md border-[1.5px] border-hairline bg-card px-2 py-1.5 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute inset-0 cursor-pointer opacity-0"
             >
-              <option value="distance">Distance</option>
-              <option value="availability">Availability</option>
-              <option value="price">Price</option>
+              <option value="best">Best bet first</option>
+              <option value="distance">Nearest first</option>
+              <option value="availability">Most lots first</option>
+              <option value="price">Cheapest first</option>
             </select>
           </label>
         </div>
@@ -1184,7 +1168,7 @@ export default function App() {
 
       {/* Never searched yet: the welcome prompt. */}
       {!loading && !searched && totalNearby === 0 && !error && (
-        <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
+        <div data-empty-state="" className="flex flex-col items-center gap-4 px-6 py-16 text-center">
           <SignTile />
           <p className="font-display text-xl font-extrabold text-ink">
             Where to, boss?
@@ -1197,7 +1181,7 @@ export default function App() {
 
       {/* Searched, but nothing matched: a neutral empty state, not an error. */}
       {!loading && searched && totalNearby === 0 && !error && (
-        <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
+        <div data-empty-state="" className="flex flex-col items-center gap-4 px-6 py-16 text-center">
           <SignTile />
           <p className="font-display text-xl font-extrabold text-ink">
             No public carpark here leh
@@ -1236,35 +1220,21 @@ export default function App() {
         </div>
       )}
 
+      {/* One card on every width: the phone's, with its tagged count. */}
       {(!loading || preserveResultsWhileLoading) &&
-        sortedParking.map((entry, i) =>
-          mobile ? (
-            <MobileCarparkCard
-              key={entry.id}
-              entry={entry}
-              selected={selected === entry.id}
-              onSelect={handleSelectEntry}
-              isFavourite={isSaved(entry.id)}
-              onToggleFavourite={handleToggleSaved}
-              availabilityFreshness={feedFreshness.availability}
-              evFreshness={feedFreshness.ev}
-              stale={showingStaleCounts}
-            />
-          ) : (
-            <CarparkCard
-              key={entry.id}
-              entry={entry}
-              rank={i + 1}
-              selected={selected === entry.id}
-              onSelect={handleSelectEntry}
-              isFavourite={isSaved(entry.id)}
-              onToggleFavourite={handleToggleSaved}
-              availabilityFreshness={feedFreshness.availability}
-              evFreshness={feedFreshness.ev}
-              stale={showingStaleCounts}
-            />
-          ),
-        )}
+        sortedParking.map((entry) => (
+          <MobileCarparkCard
+            key={entry.id}
+            entry={entry}
+            selected={selected === entry.id}
+            onSelect={handleSelectEntry}
+            isFavourite={isSaved(entry.id)}
+            onToggleFavourite={handleToggleSaved}
+            availabilityFreshness={feedFreshness.availability}
+            evFreshness={feedFreshness.ev}
+            stale={showingStaleCounts}
+          />
+        ))}
 
       {showingStaleCounts && <StaleFootnote />}
     </>
@@ -1497,69 +1467,19 @@ export default function App() {
     )
   }
 
-  return (
-    <>
-      {booting && <SplashScreen />}
-      <div className="flex h-full flex-col bg-background md:flex-row">
-        {/* The sidebar. On a phone it is simply the column the whole app lives
-            in; from md it becomes the Desktop artboard's cream rail beside a
-            full-height map. `app-sidebar` re-points the brand-bar tokens at
-            that width, so the header and its controls read on cream without a
-            second set of classes for every one of them. */}
-        <div
-          className={cn(
-            'app-sidebar flex flex-col bg-background',
-            'md:min-h-0 md:w-[42%] md:min-w-[340px] md:max-w-[400px] md:shrink-0 md:border-r-2 md:border-hairline',
-            listHidden ? 'shrink-0' : 'min-h-0 flex-1',
-          )}
-        >
-          {/* The kaya signboard */}
-          <header className="z-20 shrink-0 bg-brand-bar text-brand-bar-foreground shadow-md md:shadow-none">
+  const savedLabel = `Saved${saved.length > 0 ? ` · ${saved.length}` : ''}`
+
+  // A phone before its first search: the kaya signboard and the column under
+  // it. Once a place is on screen the phone moves to the map-first layout
+  // above.
+  if (isMobile) {
+    return (
+      <>
+        {booting && <SplashScreen />}
+        <div className="flex h-full flex-col bg-background">
+          <header className="z-20 shrink-0 bg-brand-bar text-brand-bar-foreground shadow-md">
             {renderHeaderContent()}
           </header>
-
-          {/* Filter chip row. On a phone the chips float over the map once
-              there are results, so before the first search they stay away. */}
-          <div
-            className={cn(
-              'z-10 shrink-0 border-b border-hairline bg-background shadow-sm md:shadow-none',
-              isMobile && 'hidden',
-            )}
-          >
-            <div className="mx-auto w-full max-w-screen-2xl px-4">
-              <FilterBar
-                category={category}
-                onCategory={handleCategory}
-                freeSunPh={freeSunPh}
-                onFreeSunPh={handleFreeSunPh}
-                hasLots={hasLots}
-                onHasLots={handleHasLots}
-                hasEv={hasEv}
-                onHasEv={handleHasEv}
-                hasCarwash={hasCarwash}
-                onHasCarwash={handleHasCarwash}
-                radius={radius}
-                onRadius={handleRadius}
-              />
-
-              {/* What is in force, and the one-tap way out — the eyebrow and the
-                  red Clear from FiltersHome.dc.html. */}
-              {filterLabel && (
-                <div className="flex items-center justify-between gap-3 pb-1.5">
-                  <p className="min-w-0 truncate text-[11px] font-extrabold tracking-[0.1em] text-eyebrow uppercase">
-                    Showing {filterLabel} only
-                  </p>
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="-my-1 -mr-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-extrabold text-bakkwa transition-colors hover:bg-bakkwa/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    Clear <span aria-hidden="true">×</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
 
           {!online && !showingStaleCounts && (
             <div className="shrink-0 bg-kopi/15 px-4 py-2" role="status">
@@ -1577,21 +1497,6 @@ export default function App() {
               </div>
             </div>
           )}
-          {/* On a phone the out-of-date notice lives on the numbers (each count
-              is tagged LIVE, RECENT or SAVED), not in a band above them. */}
-          {!isMobile &&
-            searched &&
-            !showingStaleCounts &&
-            feedFreshness.availability !== 'fresh' &&
-            carparks.some((cp) => cp.lots_available !== null) && (
-              <div className="shrink-0 bg-kopi/15 px-4 py-2" role="status">
-                <div className="mx-auto w-full max-w-screen-2xl text-sm font-semibold text-panel-ink">
-                  {feedFreshness.availability === 'recent'
-                    ? 'Lot counts are from a recent update and may be out of date.'
-                    : 'Showing saved lot counts. They may be out of date.'}
-                </div>
-              </div>
-            )}
           {searched && osmUnavailable && (
             <div className="shrink-0 bg-panel/70 px-4 py-2" role="status">
               <div className="mx-auto flex w-full max-w-screen-2xl items-center gap-2 text-sm font-semibold text-muted-foreground">
@@ -1601,17 +1506,10 @@ export default function App() {
             </div>
           )}
 
-          {isMobile ? <InstallPrompt once shownBefore={installShownBefore} /> : <InstallPrompt />}
+          <InstallPrompt once shownBefore={installShownBefore} />
 
-          {/* From md the map is always beside the list, so the rail only has to
-              choose between what is nearby and what is saved. A phone shows
-              the same choice before its first search, once anything is saved. */}
-          <div
-            className={cn(
-              'shrink-0 gap-1 border-b border-hairline px-4 py-2',
-              isMobile ? (saved.length > 0 ? 'flex' : 'hidden') : 'hidden md:flex',
-            )}
-          >
+          {/* What is nearby or what is saved, once anything is saved. */}
+          <div className={cn('shrink-0 gap-1 border-b border-hairline px-4 py-2', saved.length > 0 ? 'flex' : 'hidden')}>
             {([
               { key: 'list', label: 'Nearby' },
               // "Saved ones", as the artboard heads the screen — and distinct
@@ -1640,15 +1538,176 @@ export default function App() {
             ))}
           </div>
 
-          {/* The result rail */}
           <section
             aria-label={showingSaved ? 'Saved carparks' : 'Carpark list'}
-            className={cn(
-              'min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain bg-background md:flex',
-              listHidden ? 'hidden' : 'flex',
-            )}
+            className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain bg-background"
           >
             <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-2.5 p-4">
+              {showingSaved ? (
+                <SavedList
+                  saved={saved}
+                  liveCounts={liveCounts}
+                  freshness={feedFreshness.availability}
+                  dataAsOf={dataAsOf}
+                  selectedId={selected}
+                  onSelect={handleSelectEntry}
+                  onUnsave={unsave}
+                />
+              ) : (
+                renderNearbyBody(true)
+              )}
+            </div>
+          </section>
+        </div>
+      </>
+    )
+  }
+
+  // Desktop: a full-width map with the rail floating over its left side as
+  // liquid glass (cream by day, smoked at night, a solid panel wherever
+  // translucency is unwanted or unsupported; see .glass-rail in index.css).
+  return (
+    <>
+      {booting && <SplashScreen />}
+      <div className="desktop-shell relative h-full overflow-hidden bg-map-bg">
+        <section aria-label="Map of nearby carparks" className="absolute inset-0 isolate">
+          {center ? (
+            <>
+              <MapLegend />
+              <Suspense fallback={<MapFallback />}>
+                <Map
+                  center={center}
+                  carparks={carparks}
+                  osmParking={visibleOsm}
+                  ranks={mapRanks}
+                  selected={selected}
+                  onSelect={setSelected}
+                  userLocation={userLocation}
+                  visible
+                  availabilityFreshness={feedFreshness.availability}
+                  fitPaddingLeft={RAIL_CLEARANCE}
+                />
+              </Suspense>
+            </>
+          ) : (
+            <div
+              className="flex h-full flex-col items-center justify-center gap-4 bg-panel/40 px-6 text-center"
+              style={{ paddingLeft: RAIL_CLEARANCE }}
+            >
+              <SignTile />
+              <div>
+                <p className="font-display text-xl font-extrabold text-ink">Eh, park already?</p>
+                <p className="mt-1 text-sm text-slate-body">Search a place to start.</p>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <div
+          data-rail=""
+          className="glass-rail absolute top-4 bottom-4 left-4 z-10 flex w-[400px] max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-[26px] px-3.5"
+        >
+          <header className="flex h-[60px] shrink-0 items-center justify-between gap-3">
+            <h1 className="flex items-center">
+              <BrandLockup />
+              <span className="sr-only">EhParkLeh</span>
+            </h1>
+            <button
+              type="button"
+              onClick={() => setView(showingSaved ? 'list' : 'saved')}
+              aria-pressed={showingSaved}
+              className={cn(
+                'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-extrabold transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                showingSaved
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-panel text-panel-ink hover:text-foreground',
+              )}
+            >
+              <Star className={cn('size-[15px]', saved.length > 0 && 'fill-current')} aria-hidden="true" />
+              {savedLabel}
+            </button>
+          </header>
+
+          <SearchBar
+            variant="pill"
+            apiBase={API_BASE}
+            loading={loading}
+            onSubmit={handleSubmit}
+            onPickSuggestion={handlePickSuggestion}
+            onNearMe={handleNearMe}
+            recents={recents}
+            onPickRecent={handlePickRecent}
+            onClearRecents={clearRecents}
+            trailing={
+              <FiltersButton count={hiddenFilterCount(filterState)} onClick={() => setFiltersOpen(true)} />
+            }
+          />
+
+          {/* One chip row that wraps rather than scrolling sideways, and what
+              is in force with the one-tap way out. */}
+          {!showingSaved && center !== null && (
+            <div className="shrink-0 pt-3.5">
+              <MobileFilterChips layout="rail" filters={filterState} handlers={filterHandlers} />
+              {filterLabel && (
+                <div className="flex items-center justify-between gap-3 pt-2">
+                  <p className="min-w-0 truncate text-[11px] font-extrabold tracking-[0.1em] text-eyebrow uppercase">
+                    Showing {filterLabel} only
+                  </p>
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="-my-1 -mr-2 inline-flex min-h-10 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-extrabold text-bakkwa transition-colors hover:bg-bakkwa/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Clear <span aria-hidden="true">×</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Offline, a failed search, a missing map layer: each a glass card
+              in the rail rather than a band across it. The out-of-date notice
+              lives on the counts instead (each is tagged LIVE, RECENT or
+              SAVED), as on the phone. */}
+          {(!online && !showingStaleCounts) || error || (searched && osmUnavailable) ? (
+            <div className="flex shrink-0 flex-col gap-1.5 pt-3">
+              {!online && !showingStaleCounts && (
+                <div
+                  className="rail-card flex items-center gap-2 rounded-2xl border-[1.5px] border-hairline bg-card px-3 py-2.5 text-[13px] font-semibold text-panel-ink"
+                  role="status"
+                >
+                  <WifiOff className="size-4 shrink-0" aria-hidden="true" />
+                  You're offline: showing your last results.
+                </div>
+              )}
+              {error && (
+                <div
+                  className="rail-card flex items-center gap-2 rounded-2xl border-[1.5px] border-hairline bg-card px-3 py-2.5 text-[13px] font-semibold text-destructive"
+                  role="alert"
+                >
+                  <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                  {error}
+                </div>
+              )}
+              {searched && osmUnavailable && (
+                <div
+                  className="rail-card flex items-center gap-2 rounded-2xl border-[1.5px] border-hairline bg-card px-3 py-2.5 text-xs font-semibold text-muted-foreground"
+                  role="status"
+                >
+                  <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                  Some map parking spots could not be loaded. Main carpark results are still available.
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          <section
+            ref={railScrollRef}
+            aria-label={showingSaved ? 'Saved carparks' : 'Carpark list'}
+            className="-mx-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5"
+          >
+            <div className="flex flex-col gap-2.5 pt-2 pb-3">
               {showingSaved ? (
                 <SavedList
                   saved={saved}
@@ -1665,75 +1724,28 @@ export default function App() {
             </div>
           </section>
 
-          {/* The rail's closing bar, per Desktop.dc.html. */}
-          {searched && !showingSaved && totalNearby > 0 && (
-            <div className="hidden shrink-0 px-4 pt-2 pb-4 md:block">
-              {nearestWithLots ? (
-                <button
-                  type="button"
-                  onClick={() => handleSelectEntry(nearestWithLots.id)}
-                  className="flex h-[52px] w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 font-display text-[15px] font-extrabold text-primary-foreground transition-colors hover:bg-kaya-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="truncate">
-                    Nearest with lots: {nearestWithLots.address}
-                  </span>
-                  <span className="font-data shrink-0 tabular-nums">
-                    · {fmtDistance(nearestWithLots.distance_m)}
-                  </span>
-                </button>
-              ) : (
-                <p className="flex h-[52px] w-full items-center justify-center rounded-lg bg-panel px-4 text-center text-[13px] font-bold text-panel-ink">
-                  No carpark here is reporting a free lot right now.
-                </p>
-              )}
-            </div>
-          )}
+          <footer className="flex h-11 shrink-0 items-center gap-2 border-t border-hairline">
+            <InstallLink />
+            <a
+              href="https://buymeacoffee.com/zhehang"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded-md px-1 text-xs font-semibold text-slate-body transition-colors hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Coffee className="size-3.5" aria-hidden="true" />
+              Buy me a coffee
+            </a>
+          </footer>
         </div>
 
-        {/* Map. On a phone it lives behind the results sheet instead (above),
-            so this one is the desktop half of the split view. */}
-        <section
-          aria-label="Map of nearby carparks"
-          className={cn(
-            'relative min-h-0 flex-1',
-            isMobile ? 'hidden' : view === 'map' ? 'block' : 'hidden md:block',
-          )}
-        >
-          {center ? (
-            <>
-              {!isMobile ? (
-                <>
-                  <MapLegend />
-                  <Suspense fallback={<MapFallback />}>
-                    <Map
-                      center={center}
-                      carparks={carparks}
-                      osmParking={visibleOsm}
-                      ranks={mapRanks}
-                      selected={selected}
-                      onSelect={setSelected}
-                      userLocation={userLocation}
-                      visible={view === 'map'}
-                      availabilityFreshness={feedFreshness.availability}
-                    />
-                  </Suspense>
-                </>
-              ) : null}
-            </>
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-4 bg-panel/40 px-6 text-center">
-              <SignTile />
-              <div>
-                <p className="font-display text-xl font-extrabold text-ink">
-                  Eh, park already?
-                </p>
-                <p className="mt-1 text-sm text-slate-body">
-                  Search a place to start.
-                </p>
-              </div>
-            </div>
-          )}
-        </section>
+        <FiltersDialog
+          open={filtersOpen}
+          onClose={closeFilters}
+          filters={filterState}
+          handlers={filterHandlers}
+          anyFilterActive={anyFilterActive}
+          onClear={resetFilters}
+        />
       </div>
     </>
   )

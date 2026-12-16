@@ -18,16 +18,18 @@ import { formatLotCount, isFullHouse, LED_TEXT } from '@/lots'
 import { formatStaleCount } from '@/stale'
 import { freeParkingHeadline, parseFreeParking } from '@/rules'
 import { gmapsHref, wazeHref } from '@/navLinks'
+import { shortPrice } from '@/pricing'
 import type { FeedFreshness } from '@/freshness'
 import type { ParkingEntry } from '@/types'
 
 // The phone's carpark card. The live count is the hero: a gantry-board number
 // on the left, where the eye lands first, and the tag under it says how fresh
 // that number is (LIVE, RECENT or SAVED), so the "may be out of date" notice
-// lives on the number rather than in a band above the list. Price and distance
-// share one line. Share, Waze and the star wait in the opened card.
+// lives on the number rather than in a band above the list. The second line is
+// the distance and one short price; the full rate, Share, Waze and the star
+// wait in the opened card.
 //
-// Desktop keeps CarparkCard; this one renders only at phone widths.
+// The phone's sheet and the desktop rail both list carparks with this card.
 
 interface Props {
   entry: ParkingEntry
@@ -77,12 +79,10 @@ function LedTile({
   const a = getAvailability(available, total)
   const fresh: FeedFreshness = stale ? 'saved' : freshness
   const count = stale ? formatStaleCount(a.available) : formatLotCount(a.available)
-  const tag =
-    a.state === 'nodata'
-      ? 'NO DATA'
-      : large && a.total !== null
-        ? `${FRESHNESS_TAG[fresh]} · OF ${a.total}`
-        : FRESHNESS_TAG[fresh]
+  // No "of N" here, even on the opened card's larger tile: the line beside it
+  // already says "563 lots", and the tag has to stay short enough to read.
+  const tag = a.state === 'nodata' ? 'NO DATA' : FRESHNESS_TAG[fresh]
+  const live = a.state !== 'nodata' && fresh === 'fresh'
   const label =
     a.state === 'nodata'
       ? 'No live lot data'
@@ -107,7 +107,26 @@ function LedTile({
       >
         {count}
       </span>
-      <span aria-hidden="true" className="board-eyebrow text-center leading-tight">
+      {/* LIVE is lit: a glowing green dot and bright cream type, so it reads
+          as clearly as the number above it. RECENT and SAVED stay unlit, which
+          is the point: they are the counts that may be out of date. */}
+      <span
+        aria-hidden="true"
+        data-led-tag={live ? 'live' : a.state === 'nodata' ? 'nodata' : 'unlit'}
+        className={cn(
+          'inline-flex items-center gap-[5px] leading-none whitespace-nowrap',
+          a.state === 'nodata'
+            ? 'text-[11px] font-extrabold tracking-[0.08em] text-board-muted'
+            : 'text-[11.5px] font-extrabold tracking-[0.06em]',
+          live ? 'text-[#f6e7c6]' : a.state !== 'nodata' && 'text-board-muted',
+        )}
+      >
+        {live && (
+          <span
+            data-led-dot=""
+            className="size-[7px] shrink-0 rounded-full bg-led-free shadow-[0_0_6px_rgba(76,226,138,0.85)]"
+          />
+        )}
         {tag}
       </span>
     </div>
@@ -153,13 +172,17 @@ function MobileCarparkCardImpl({
   const full = entry.source === 'hdb' && isFullHouse(entry.lots_available)
   const noCount = available === null
 
-  // Price and distance share one line, as the artboard draws it.
-  const metaParts: string[] = [fmtDistance(entry.distance_m)]
+  // The second line: the distance and one short price. Closed, the price is
+  // the short form ("$1.20/hr"), so the line never needs cutting off; opened,
+  // the card has the room for the full rate with its cap.
+  const distance = fmtDistance(entry.distance_m)
+  const priceParts: string[] = []
   if (entry.source === 'hdb') {
-    if (entry.rate.known) metaParts.push(entry.rate.summary)
+    const price = selected ? (entry.rate.known ? entry.rate.summary : null) : shortPrice(entry)
+    if (price) priceParts.push(price)
   } else {
-    if (entry.fee === 'no') metaParts.push('Free')
-    if (entry.parking_type) metaParts.push(entry.parking_type)
+    if (entry.fee === 'no') priceParts.push('Free')
+    if (entry.parking_type) priceParts.push(entry.parking_type)
   }
 
   const freeText = entry.source === 'hdb' ? parseFreeParking(entry.free_parking_info) : null
@@ -169,6 +192,7 @@ function MobileCarparkCardImpl({
   return (
     <div
       data-entry-id={entry.id}
+      data-selected={selected || undefined}
       className={cn(
         'group relative w-full scroll-mt-2 rounded-2xl border-[1.5px] bg-card p-2.5 text-left shadow-sm transition-colors',
         selected ? 'border-primary ring-1 ring-primary' : 'border-hairline',
@@ -202,16 +226,29 @@ function MobileCarparkCardImpl({
             >
               {title}
             </p>
-            <p className={cn('text-[13px] text-slate-body', !selected && 'truncate')}>
-              <span className="font-data tabular-nums">{metaParts[0]}</span>
-              {metaParts.slice(1).map((part) => (
-                <span key={part}> · {part}</span>
-              ))}
-            </p>
-            {entry.source === 'hdb' && <ForecastLine forecast={entry.forecast} className="mt-0.5" />}
-            {noCount && !selected && (
-              <p className="text-[13px] text-muted-foreground">No live count</p>
+            {selected ? (
+              <p data-card-meta="" className="text-[13px] text-slate-body">
+                <span className="font-data tabular-nums">{distance}</span>
+                {priceParts.map((part) => (
+                  <span key={part}> · {part}</span>
+                ))}
+              </p>
+            ) : (
+              <p data-card-meta="" className="mt-[3px] text-[14px] leading-snug text-slate-body">
+                <span className="font-data font-bold text-ink tabular-nums">{distance}</span>
+                {priceParts.map((part) => (
+                  <span key={part}>
+                    <span
+                      aria-hidden="true"
+                      className="mx-2 inline-block size-1 rounded-full bg-slate-body align-[3px]"
+                    />
+                    <span className="sr-only">, </span>
+                    <span className="font-semibold">{part}</span>
+                  </span>
+                ))}
+              </p>
             )}
+            {entry.source === 'hdb' && <ForecastLine forecast={entry.forecast} className="mt-0.5" />}
           </div>
           {!selected && (
             <GoLink lat={entry.lat} lon={entry.lon} title={title} muted={noCount || full} />

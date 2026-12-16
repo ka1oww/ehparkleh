@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, MapPin, Search, LocateFixed, Loader2, Clock, X, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { CheckingLotsChip } from '@/components/GantryLockup'
+import { CheckingLotsChip } from '@/components/BrandMark'
 import { cn } from '@/lib/utils'
 import { formatLastSeen } from '@/stale'
 import type { Suggestion } from '@/types'
@@ -21,6 +21,13 @@ interface Props {
   onClearRecents: () => void
   /** Focus the field on mount: the phone's "search again" panel opens ready to type. */
   autoFocus?: boolean
+  /**
+   * 'bar' (the phone's signboard): the field, a Search button and a Near me
+   * button. 'pill' (the desktop rail): one rounded pill with the magnifier as
+   * its submit, Near me as an icon and `trailing` (the Filters button) inside.
+   */
+  variant?: 'bar' | 'pill'
+  trailing?: React.ReactNode
 }
 
 const LISTBOX_ID = 'searchbar-listbox'
@@ -97,6 +104,8 @@ export function SearchBar({
   onPickRecent,
   onClearRecents,
   autoFocus = false,
+  variant = 'bar',
+  trailing,
 }: Props) {
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
@@ -260,6 +269,195 @@ export function SearchBar({
     }
   }
 
+  const pill = variant === 'pill'
+
+  const inputEl = (
+    <input
+      ref={inputRef}
+      autoFocus={autoFocus}
+      value={query}
+      onChange={handleChange}
+      onKeyDown={handleKeyDown}
+      onFocus={() => {
+        if (
+          suggestions.length > 0 ||
+          suggestionState === 'empty' ||
+          suggestionState === 'error' ||
+          recents.length > 0
+        ) setOpen(true)
+      }}
+      placeholder="Where to, boss?"
+      autoComplete="off"
+      aria-label="Search a destination"
+      role="combobox"
+      aria-expanded={showPanel}
+      aria-controls={options.length > 0 ? LISTBOX_ID : STATUS_ID}
+      aria-autocomplete="list"
+      aria-activedescendant={activeIdx >= 0 ? `${LISTBOX_ID}-opt-${activeIdx}` : undefined}
+      // text-base (16px) on mobile so iOS Safari doesn't auto-zoom on focus.
+      className={cn(
+        pill
+          ? 'h-11 min-w-0 flex-1 bg-transparent text-base font-bold text-ink focus-visible:outline-none'
+          : cn(
+              'h-12 w-full rounded-lg border-2 border-kaya-dark bg-background pl-10 text-base font-bold text-ink shadow-sm sm:text-sm',
+              query ? 'pr-10' : 'pr-3',
+              'focus-visible:border-panel focus-visible:ring-2 focus-visible:ring-panel/60 focus-visible:outline-none',
+            ),
+        'placeholder:font-bold placeholder:text-muted-foreground',
+      )}
+    />
+  )
+
+  // The focused-search view. On a phone it takes over most of the screen, as
+  // the artboard draws it; on a wide window it stays the dropdown attached to
+  // the field it belongs to.
+  const panel = showPanel && (
+      <div className="absolute top-[calc(100%+0.5rem)] right-0 left-0 z-30 flex max-h-[calc(100vh-11rem)] flex-col overflow-hidden rounded-lg border-[1.5px] border-hairline bg-popover shadow-lg sm:max-h-[26rem]">
+        <ul id={LISTBOX_ID} role="listbox" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {showRecents && (
+            <>
+              <SectionLabel>
+                <span className="flex items-center justify-between">
+                  Recent
+                  <button
+                    type="button"
+                    onMouseDown={onClearRecents}
+                    className="text-xs font-bold tracking-normal text-muted-foreground normal-case hover:text-foreground"
+                  >
+                    Clear
+                  </button>
+                </span>
+              </SectionLabel>
+              {recents.map((r, i) => (
+                <SearchRow
+                  key={`recent-${r.query}`}
+                  id={`${LISTBOX_ID}-opt-${i}`}
+                  active={i === activeIdx}
+                  onPick={() => pickRecent(r)}
+                  onHover={() => setActiveIdx(i)}
+                  icon={<Clock className="size-[18px] text-eyebrow" />}
+                  title={r.query}
+                  // The only honest second line for a recent is when it was
+                  // searched; anything about what is there now would be a
+                  // count we have not checked.
+                  sub={(() => {
+                    const ago = formatLastSeen(r.ts)
+                    return ago ? `searched ${ago}` : null
+                  })()}
+                />
+              ))}
+            </>
+          )}
+          {showSuggestions && (
+            <>
+              <SectionLabel>Suggestions</SectionLabel>
+              {suggestions.map((s, i) => {
+                const idx = (showRecents ? recents.length : 0) + i
+                return (
+                  <SearchRow
+                    key={`suggestion-${i}`}
+                    id={`${LISTBOX_ID}-opt-${idx}`}
+                    active={idx === activeIdx}
+                    onPick={() => pick(s)}
+                    onHover={() => setActiveIdx(idx)}
+                    icon={<MapPin className="size-[18px] text-link" />}
+                    title={s.address}
+                    // The address service returns one line per place, so
+                    // there is no district or carpark count to put here.
+                    sub={null}
+                  />
+                )
+              })}
+            </>
+          )}
+        </ul>
+        {checking && (
+          <div
+            className={cn(
+              'flex shrink-0 items-center justify-center px-3.5 py-3',
+              options.length > 0 && 'border-t-[1.5px] border-hairline',
+            )}
+          >
+            <CheckingLotsChip />
+          </div>
+        )}
+
+        {showSuggestionMessage && (
+          <div
+            id={STATUS_ID}
+            className={cn(
+              'shrink-0 px-3.5 py-3 text-sm text-slate-body',
+              options.length > 0 && 'border-t-[1.5px] border-hairline',
+            )}
+            role={suggestionState === 'error' ? 'alert' : 'status'}
+          >
+            {suggestionState === 'error' ? (
+              <div className="flex items-center gap-2.5">
+                <AlertCircle className="size-4 shrink-0 text-kopi" aria-hidden="true" />
+                <span className="min-w-0 flex-1">Address service unavailable.</span>
+                <button
+                  type="button"
+                  onClick={() => void requestSuggestions(query)}
+                  className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-link hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              'No matching addresses found.'
+            )}
+          </div>
+        )}
+      </div>
+    )
+
+  if (pill) {
+    // The desktop rail's one search pill. The magnifier is the submit (Enter
+    // works too), so the pill needs no separate Search button.
+    return (
+      <div ref={boxRef} className="relative">
+        <div className="glass-pill flex h-[52px] items-center gap-1 rounded-full border-[1.5px] border-hairline bg-card pr-1.5 pl-1 focus-within:ring-2 focus-within:ring-primary/35">
+          <form onSubmit={handleSubmit} className="flex min-w-0 flex-1 items-center gap-0.5" role="search">
+            <button
+              type="submit"
+              disabled={loading}
+              aria-label="Search"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-link transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70"
+            >
+              {loading ? (
+                <Loader2 className="size-[18px] animate-spin" aria-hidden="true" />
+              ) : (
+                <Search className="size-[18px]" aria-hidden="true" />
+              )}
+            </button>
+            {inputEl}
+            {query && (
+              <button
+                type="button"
+                onClick={clearInput}
+                aria-label="Clear search"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            )}
+          </form>
+          <button
+            type="button"
+            onClick={onNearMe}
+            aria-label="Near me"
+            title="Near me"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-hairline text-link transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <LocateFixed className="size-[18px]" aria-hidden="true" />
+          </button>
+          {trailing}
+        </div>
+        {panel}
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
       <div ref={boxRef} className="relative flex-1">
@@ -269,36 +467,7 @@ export function SearchBar({
               className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-link"
               aria-hidden="true"
             />
-            <input
-              ref={inputRef}
-              autoFocus={autoFocus}
-              value={query}
-              onChange={handleChange}
-              onKeyDown={handleKeyDown}
-              onFocus={() => {
-                if (
-                  suggestions.length > 0 ||
-                  suggestionState === 'empty' ||
-                  suggestionState === 'error' ||
-                  recents.length > 0
-                ) setOpen(true)
-              }}
-              placeholder="Where to, boss?"
-              autoComplete="off"
-              aria-label="Search a destination"
-              role="combobox"
-              aria-expanded={showPanel}
-              aria-controls={options.length > 0 ? LISTBOX_ID : STATUS_ID}
-              aria-autocomplete="list"
-              aria-activedescendant={activeIdx >= 0 ? `${LISTBOX_ID}-opt-${activeIdx}` : undefined}
-              // text-base (16px) on mobile so iOS Safari doesn't auto-zoom on focus.
-              className={cn(
-                'h-12 w-full rounded-lg border-2 border-kaya-dark bg-background pl-10 text-base font-bold text-ink shadow-sm sm:text-sm',
-                query ? 'pr-10' : 'pr-3',
-                'placeholder:font-bold placeholder:text-muted-foreground',
-                'focus-visible:border-panel focus-visible:ring-2 focus-visible:ring-panel/60 focus-visible:outline-none',
-              )}
-            />
+            {inputEl}
             {query && (
               <button
                 type="button"
@@ -319,108 +488,7 @@ export function SearchBar({
           </Button>
         </form>
 
-        {/* The focused-search view. On a phone it takes over most of the
-            screen, as the artboard draws it; on a wide window it stays the
-            dropdown attached to the field it belongs to. */}
-        {showPanel && (
-          <div className="absolute top-[calc(100%+0.5rem)] right-0 left-0 z-30 flex max-h-[calc(100vh-11rem)] flex-col overflow-hidden rounded-lg border-[1.5px] border-hairline bg-popover shadow-lg sm:max-h-[26rem]">
-            <ul id={LISTBOX_ID} role="listbox" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-              {showRecents && (
-                <>
-                  <SectionLabel>
-                    <span className="flex items-center justify-between">
-                      Recent
-                      <button
-                        type="button"
-                        onMouseDown={onClearRecents}
-                        className="text-xs font-bold tracking-normal text-muted-foreground normal-case hover:text-foreground"
-                      >
-                        Clear
-                      </button>
-                    </span>
-                  </SectionLabel>
-                  {recents.map((r, i) => (
-                    <SearchRow
-                      key={`recent-${r.query}`}
-                      id={`${LISTBOX_ID}-opt-${i}`}
-                      active={i === activeIdx}
-                      onPick={() => pickRecent(r)}
-                      onHover={() => setActiveIdx(i)}
-                      icon={<Clock className="size-[18px] text-eyebrow" />}
-                      title={r.query}
-                      // The only honest second line for a recent is when it was
-                      // searched; anything about what is there now would be a
-                      // count we have not checked.
-                      sub={(() => {
-                        const ago = formatLastSeen(r.ts)
-                        return ago ? `searched ${ago}` : null
-                      })()}
-                    />
-                  ))}
-                </>
-              )}
-              {showSuggestions && (
-                <>
-                  <SectionLabel>Suggestions</SectionLabel>
-                  {suggestions.map((s, i) => {
-                    const idx = (showRecents ? recents.length : 0) + i
-                    return (
-                      <SearchRow
-                        key={`suggestion-${i}`}
-                        id={`${LISTBOX_ID}-opt-${idx}`}
-                        active={idx === activeIdx}
-                        onPick={() => pick(s)}
-                        onHover={() => setActiveIdx(idx)}
-                        icon={<MapPin className="size-[18px] text-link" />}
-                        title={s.address}
-                        // The address service returns one line per place, so
-                        // there is no district or carpark count to put here.
-                        sub={null}
-                      />
-                    )
-                  })}
-                </>
-              )}
-            </ul>
-            {checking && (
-              <div
-                className={cn(
-                  'flex shrink-0 items-center justify-center px-3.5 py-3',
-                  options.length > 0 && 'border-t-[1.5px] border-hairline',
-                )}
-              >
-                <CheckingLotsChip />
-              </div>
-            )}
-
-            {showSuggestionMessage && (
-              <div
-                id={STATUS_ID}
-                className={cn(
-                  'shrink-0 px-3.5 py-3 text-sm text-slate-body',
-                  options.length > 0 && 'border-t-[1.5px] border-hairline',
-                )}
-                role={suggestionState === 'error' ? 'alert' : 'status'}
-              >
-                {suggestionState === 'error' ? (
-                  <div className="flex items-center gap-2.5">
-                    <AlertCircle className="size-4 shrink-0 text-kopi" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">Address service unavailable.</span>
-                    <button
-                      type="button"
-                      onClick={() => void requestSuggestions(query)}
-                      className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-link hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      Retry
-                    </button>
-                  </div>
-                ) : (
-                  'No matching addresses found.'
-                )}
-              </div>
-            )}
-          </div>
-        )}
+        {panel}
       </div>
 
       <Button

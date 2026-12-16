@@ -16,3 +16,18 @@ export function priceValue(e: ParkingEntry): number {
   if (halfHour != null) return halfHour * 2
   return Number.POSITIVE_INFINITY
 }
+
+// The one short price a list card carries: "$1.20/hr" for the flat half-hour
+// rates (most HDB and URA carparks), "$1.07 first hr" where a first-hour price
+// is published. The full rate (weekday, Saturday, the daily cap) stays in the
+// opened card, so the list line stays short enough never to be cut off.
+// Returns null when there is no usable price; a known rate with no number in
+// it falls back to its summary rather than saying nothing.
+export function shortPrice(e: ParkingEntry): string | null {
+  if (e.source !== 'hdb' || !e.rate.known) return null
+  const money = (v: number) => `$${v.toFixed(2)}`
+  const { first_hour: firstHour, subsequent_half_hour: halfHour } = e.rate
+  if (firstHour != null) return firstHour === 0 ? 'Free first hr' : `${money(firstHour)} first hr`
+  if (halfHour != null) return halfHour === 0 ? 'Free' : `${money(halfHour * 2)}/hr`
+  return e.rate.summary || null
+}

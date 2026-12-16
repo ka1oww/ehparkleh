@@ -60,6 +60,8 @@ function SavedRow({
 
   return (
     <li
+      data-saved-card=""
+      data-selected={selected || undefined}
       className={cn(
         'relative rounded-lg border-[1.5px] bg-card p-3.5 shadow-sm transition-all',
         selected ? 'border-primary ring-1 ring-primary' : 'border-hairline',
@@ -132,7 +134,7 @@ export function SavedList({
 }: Props) {
   if (saved.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+      <div data-empty-state="" className="flex flex-col items-center gap-3 px-6 py-16 text-center">
         <Star className="size-9 text-kopi" aria-hidden="true" />
         <p className="font-display text-xl font-extrabold text-ink">Nothing saved yet</p>
         <p className="max-w-[290px] text-sm leading-relaxed text-slate-body">

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { filterControl } from '@/test/filterControl'
 
 const { MapMock } = vi.hoisted(() => ({ MapMock: vi.fn(() => null) }))
 vi.mock('./Map', () => ({ default: MapMock }))
@@ -21,7 +22,7 @@ const osm = (id: string, name = id) => ({
   id, name, lat: 1.3, lon: 103.8, distance_m: 120, source: 'osm',
   fee: null, parking_type: null, capacity: null,
 })
-const spotsNearby = (n: number, order = 'nearest first') =>
+const spotsNearby = (n: number, order = 'best bet first') =>
   screen.getByText((_, node) =>
     (node?.textContent ?? '').replace(/\s+/g, ' ').trim() === `${n} spot${n === 1 ? '' : 's'} · ${order}`)
 const lastMapProps = () =>
@@ -78,7 +79,7 @@ describe('OX adversarial probes', () => {
     expect(await screen.findByText('EV carpark')).toBeInTheDocument()
     expect(lastMapProps()?.osmParking).toEqual([])
     // User taps the restored EV chip off to see everything. Offline, no new data can arrive.
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => { await new Promise((r) => setTimeout(r, 400)) })
     // The rows on screen are still the EV subset: OSM pins must stay hidden and
     // the count must not claim a picture no search produced.
@@ -94,8 +95,8 @@ describe('OX adversarial probes', () => {
     render(<App />)
     expect(await screen.findByText('EV carpark')).toBeInTheDocument()
     expect(screen.queryByText(/^Showing .* only$/)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /EV charging/i })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('radio', { name: '500m' })).toHaveAttribute('aria-checked', 'true')
+    expect(filterControl('button', /EV charging/i)).toHaveAttribute('aria-pressed', 'false')
+    expect(filterControl('radio', '500m')).toHaveAttribute('aria-checked', 'true')
   })
 
   it('T5 legacy snapshot with NO filters key restores unfiltered, offline, without error', async () => {
@@ -120,7 +121,7 @@ describe('OX adversarial probes', () => {
     expect(await screen.findByText('EV carpark')).toBeInTheDocument()
     const url = String(fetchMock.mock.calls.find(([u]) => String(u).includes('/api/carparks'))?.[0])
     expect(url).toContain('radius=2000')
-    expect(screen.getByRole('radio', { name: '2km' })).toHaveAttribute('aria-checked', 'true')
+    expect(filterControl('radio', '2km')).toHaveAttribute('aria-checked', 'true')
   })
 
   it('T7 half a deep link (?lat only) still restores the snapshot filters', async () => {

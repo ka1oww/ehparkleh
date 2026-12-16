@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { filterControl } from '@/test/filterControl'
 import type { LatLon } from './types'
 
 // Regression tests for the geocode race: the place lookup awaits outside
@@ -234,7 +235,7 @@ describe('geocode race against a newer search', () => {
     expect(screen.getByText('Initial result')).toBeInTheDocument()
 
     // A filter refetch is in flight and owns the loading board.
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
     })
