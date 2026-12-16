@@ -20,7 +20,7 @@ No line is shown when:
 
 ## Arrival time, version 1
 
-`frontend/src/arrival.ts`: 5 minutes to set off and find the entrance, plus 2.6 minutes for every kilometre of straight-line distance (roads run about 1.3 times the straight line, at about 30 km/h in town), rounded up to the next 5 minutes. The distance is from the driver's last **Near me** fix when there is one, otherwise from the searched place. The app does not track location: it uses the one fix the driver asked for. A live arrival time during a trip is a later step (Trip mode).
+`frontend/src/arrival.ts`: 5 minutes to set off and find the entrance, plus 2.6 minutes for every kilometre of straight-line distance (roads run about 1.3 times the straight line, at about 30 km/h in town), rounded up to the next 5 minutes. The distance is from the driver's last **Near me** fix when there is one, otherwise from the searched place. The app does not track location: it uses the one fix the driver asked for. [Trip mode](trip-mode.md) estimates a trip's arrival the same way, once, at Go. A live arrival time from the driver's position during a trip is a later step.
 
 ## The backend: `GET /api/forecast`
 

@@ -43,14 +43,17 @@ function fmtDistance(m: number): string {
 // sitting next to a link that plainly says "Waze" — so drivers read the Google
 // link as gone. The eyebrow under the copy names the destination, and the
 // accessible name says it too, without touching the captain's wording.
-export function NavigateCta({ lat, lon }: { lat: number; lon: number }) {
+export function NavigateCta({ lat, lon, onGo }: { lat: number; lon: number; onGo?: () => void }) {
   return (
     <a
       href={gmapsHref(lat, lon)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Confirm ah — navigate with Google Maps"
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation()
+        onGo?.()
+      }}
       className="pointer-events-auto inline-flex min-h-11 flex-col items-center justify-center rounded-md bg-primary px-3 py-1 font-display text-sm leading-tight font-extrabold text-primary-foreground transition-colors hover:bg-kaya-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <span className="inline-flex items-center gap-1.5">
@@ -65,13 +68,26 @@ export function NavigateCta({ lat, lon }: { lat: number; lon: number }) {
 }
 
 // A secondary navigation deep-link.
-export function NavLink({ href, label, icon: Icon }: { href: string; label: string; icon: LucideIcon }) {
+export function NavLink({
+  href,
+  label,
+  icon: Icon,
+  onGo,
+}: {
+  href: string
+  label: string
+  icon: LucideIcon
+  onGo?: () => void
+}) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation()
+        onGo?.()
+      }}
       className="pointer-events-auto inline-flex min-h-11 items-center gap-1 rounded-md px-2.5 py-2 text-xs font-bold text-link transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Icon className="size-3.5" aria-hidden="true" />

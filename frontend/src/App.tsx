@@ -23,6 +23,9 @@ import { priceValue } from './pricing'
 import { compareBestBet } from './bestBet'
 import { estimateArrival } from './arrival'
 import { fetchForecasts, type ForecastRequest } from './forecast'
+import { TripPanel } from '@/components/TripPanel'
+import { useTrip } from './useTrip'
+import type { NavApp } from './trip'
 import {
   liveFeedFreshness,
   nextLiveFeedFreshnessTransition,
@@ -354,6 +357,8 @@ export default function App() {
   const [installShownBefore] = useState(readInstallPromptShown)
   const { saved, isSaved, toggle: toggleSaved, remove: unsave, sync: syncSaved } = useSavedCarparks()
   const { recents, add: addRecent, clear: clearRecents } = useRecentSearches()
+  const tripControls = useTrip(API_BASE)
+  const { trip, start: startTrip } = tripControls
   const [online, setOnline] = useState(() => navigator.onLine)
   const feedFreshness = useMemo(
     () =>
@@ -984,6 +989,49 @@ export default function App() {
     syncSaved(savedInputs, dataAsOf)
   }, [savedInputs, dataAsOf, syncSaved])
 
+  // Go on a card (or Confirm ah, or Waze) starts Trip mode for that carpark;
+  // the link itself still opens the directions. The arrival time is estimated
+  // here, once, the same way the card's forecast line estimates it.
+  const allParkingRef = useRef(allParking)
+  const dataAsOfRef = useRef(dataAsOf)
+  useEffect(() => {
+    allParkingRef.current = allParking
+    dataAsOfRef.current = dataAsOf
+  }, [allParking, dataAsOf])
+  const handleGo = useCallback(
+    (id: string, nav: NavApp) => {
+      const entry = allParkingRef.current.find((e) => e.id === id)
+      if (!entry) return
+      const from = userLocationRef.current
+      const distanceM = from ? metresBetween(from.lat, from.lon, entry.lat, entry.lon) : entry.distance_m
+      const seenAt = dataAsOfRef.current
+      const lots = entry.source === 'hdb' ? entry.lots_available : null
+      startTrip({
+        carpark: {
+          id: entry.id,
+          title: entry.source === 'osm' ? entry.name : entry.address,
+          lat: entry.lat,
+          lon: entry.lon,
+        },
+        nav,
+        distanceM,
+        // The panel shows the card's count at once; the trip's own first
+        // check, which starts straight away, brings the forecast for the
+        // trip's arrival time.
+        reading:
+          seenAt === null
+            ? null
+            : {
+                lots,
+                total: entry.source === 'hdb' ? entry.total_lots : null,
+                checkedAt: seenAt,
+                forecast: null,
+              },
+      })
+    },
+    [startTrip],
+  )
+
   const handleToggleSaved = useCallback(
     (id: string) => {
       const entry = allParking.find((e) => e.id === id)
@@ -1030,9 +1078,10 @@ export default function App() {
   const shellRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLDivElement>(null)
   const topControlsRef = useRef<HTMLDivElement>(null)
+  const tripBoxRef = useRef<HTMLDivElement>(null)
   const sheetScrollRef = useRef<HTMLDivElement>(null)
   const railScrollRef = useRef<HTMLDivElement>(null)
-  const [shellBox, setShellBox] = useState({ height: 0, pillBottom: 64, controlsBottom: 120 })
+  const [shellBox, setShellBox] = useState({ height: 0, pillBottom: 64, controlsBottom: 120, tripBottom: 0, tripHeight: 0 })
   useLayoutEffect(() => {
     const shell = shellRef.current
     if (!mobileResults || !shell) return
@@ -1040,21 +1089,31 @@ export default function App() {
       const top = shell.getBoundingClientRect().top
       const pill = pillRef.current?.getBoundingClientRect()
       const controls = topControlsRef.current?.getBoundingClientRect()
+      const tripBox = tripBoxRef.current?.getBoundingClientRect()
       setShellBox({
         height: shell.clientHeight,
         pillBottom: pill && pill.height > 0 ? pill.bottom - top : 64,
         controlsBottom: controls && controls.height > 0 ? controls.bottom - top : 120,
+        tripBottom: tripBox && tripBox.height > 0 ? tripBox.bottom - top : 0,
+        // With the gap under it, as the controls column spaces its rows.
+        tripHeight: tripBox && tripBox.height > 0 ? tripBox.height + 8 : 0,
       })
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(measure)
     ro.observe(shell)
+    // The Trip panel comes and goes and grows with its one warning, so the
+    // controls over the map are watched too.
+    if (topControlsRef.current) ro.observe(topControlsRef.current)
     return () => ro.disconnect()
   }, [mobileResults])
+  // During a trip the sheet stops under the Trip panel, so the panel stays in
+  // sight however far the list is pulled up.
+  const sheetTopInset = trip ? Math.max(shellBox.pillBottom, shellBox.tripBottom) : shellBox.pillBottom
   const heights = useMemo(
-    () => sheetHeights(shellBox.height || window.innerHeight, shellBox.pillBottom + 8),
-    [shellBox],
+    () => sheetHeights(shellBox.height || window.innerHeight, sheetTopInset + 8),
+    [shellBox.height, sheetTopInset],
   )
 
   // Bring an opened card into view, whichever way it was opened. On a phone it
@@ -1124,6 +1183,18 @@ export default function App() {
       />
     </div>
   )
+
+  const renderTripPanel = (variant: 'float' | 'rail' | 'plain') =>
+    trip && (
+      <TripPanel
+        trip={trip}
+        now={tripControls.now}
+        onEnd={tripControls.end}
+        onSwitch={tripControls.switchToOffer}
+        onDismiss={tripControls.dismissOffer}
+        variant={variant}
+      />
+    )
 
   // What is nearby: the loading board, the offline board, the empty states and
   // the cards. Shared by the desktop rail and the phone's sheet.
@@ -1265,6 +1336,7 @@ export default function App() {
             availabilityFreshness={feedFreshness.availability}
             evFreshness={feedFreshness.ev}
             stale={showingStaleCounts}
+            onGo={handleGo}
           />
         ))}
 
@@ -1302,7 +1374,9 @@ export default function App() {
                 userLocation={userLocation}
                 visible
                 availabilityFreshness={feedFreshness.availability}
-                fitPaddingTop={shellBox.controlsBottom}
+                // The Trip panel is left out: framing the pins below it, and
+                // below its warning, would zoom the map out to the island.
+                fitPaddingTop={shellBox.controlsBottom - shellBox.tripHeight}
                 observeResize
                 compactCredits
               />
@@ -1335,6 +1409,11 @@ export default function App() {
                   onClick={() => setFiltersOpen(true)}
                 />
               </div>
+              {trip && (
+                <div ref={tripBoxRef} className="pointer-events-auto mx-3.5">
+                  {renderTripPanel('float')}
+                </div>
+              )}
               <MobileFilterChips filters={filterState} handlers={filterHandlers} />
             </div>
 
@@ -1538,6 +1617,8 @@ export default function App() {
             </div>
           )}
 
+          {trip && <div className="shrink-0 px-4 pt-3">{renderTripPanel('plain')}</div>}
+
           <InstallPrompt once shownBefore={installShownBefore} />
 
           {/* What is nearby or what is saved, once anything is saved. */}
@@ -1697,6 +1778,8 @@ export default function App() {
               )}
             </div>
           )}
+
+          {trip && <div className="shrink-0 pt-3">{renderTripPanel('rail')}</div>}
 
           {/* Offline, a failed search, a missing map layer: each a glass card
               in the rail rather than a band across it. The out-of-date notice
