@@ -15,7 +15,7 @@ No line is shown when:
 - the carpark is not an HDB carpark in the data.gov.sg feed (malls, URA street parking, private carparks), so there is no history for it;
 - the model excludes it (fewer than 20 lots, a frozen count, or too little history in the year it learnt from);
 - it has no usable live count right now;
-- the arrival is more than two hours away;
+- the estimated trip is more than 100 minutes, so the rounded arrival stays inside the two-hour limit from the latest live snapshot;
 - the backend, the model or the feed history is unavailable, or the answer does not come back within 30 seconds.
 
 ## Arrival time, version 1

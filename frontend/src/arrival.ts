@@ -16,7 +16,7 @@ export const MIN_PER_KM = 2.6
 /** Arrival times sit on this grid, the same 5 minutes the backend forecasts on. */
 export const ARRIVAL_STEP_MIN = 5
 /** Beyond this the forecast would be more than two hours out: show none. */
-export const MAX_ARRIVAL_MIN = 110
+export const MAX_ARRIVAL_MIN = 100
 
 const STEP_MS = ARRIVAL_STEP_MIN * 60_000
 
