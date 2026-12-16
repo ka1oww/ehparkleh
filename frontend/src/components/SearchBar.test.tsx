@@ -67,6 +67,27 @@ describe('SearchBar suggestions', () => {
     expect(screen.queryByText('No matching addresses found.')).not.toBeInTheDocument()
   })
 
+  it('says place search is down, without a Retry, when the backend has it switched off', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({ detail: 'Place search is temporarily unavailable' }),
+    }))
+    render(<SearchBar {...props} />)
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Toa Payoh' } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+
+    expect(screen.getByText('Place search is down right now. Try Near me or a recent search.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Address service unavailable.')).not.toBeInTheDocument()
+    // Near me stays available.
+    expect(screen.getByRole('button', { name: /near me/i })).toBeEnabled()
+  })
+
   it('shows an address-service failure after a timeout', async () => {
     vi.useFakeTimers()
     vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => (

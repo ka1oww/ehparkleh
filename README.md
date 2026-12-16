@@ -86,7 +86,7 @@ pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 
-The API runs at `http://localhost:8000`. `data.gov.sg` and OneMap are keyless for serving. The committed `carparks_enriched.json` serves the static dataset. Set `LTA_DATAMALL_KEY` in `backend/.env` to add live EV connector counts and live URA and mall lot counts.
+The API runs at `http://localhost:8000`. `data.gov.sg` is keyless. The committed `carparks_enriched.json` serves the static dataset. Set `LTA_DATAMALL_KEY` in `backend/.env` to add live EV connector counts and live URA and mall lot counts. Place search (`/api/geocode` and `/api/suggestions`) needs a free OneMap account: set `ONEMAP_EMAIL` and `ONEMAP_PASSWORD` in `backend/.env`, or it answers 503 and the app says place search is down while Near me keeps working.
 
 ### Frontend
 
@@ -108,6 +108,21 @@ The frontend deploys to Vercel and the backend to Render. [`render.yaml`](render
 
 1. **Create the deploy hook and add it to GitHub.** In Render, open the `ehparkleh-backend` service, go to its settings and copy the **Deploy Hook** URL. In GitHub, go to *Settings > Secrets and variables > Actions > New repository secret*, name it exactly `RENDER_DEPLOY_HOOK`, and paste the URL. Treat it as a password: anyone holding it can trigger a deploy. This is the path the workflow uses, and it is all that is strictly required.
 2. **Turn on auto-deploy in Render as a second path.** In the same service's settings, set auto-deploy to deploy on every push to `main`. Because the service was created by hand rather than from a blueprint, this may first require connecting the GitHub repository to the service. This is belt and braces: with it on, a merge deploys even if the workflow is disabled, and the workflow still provides the verification Render does not report back to GitHub.
+
+### Turn on place search
+
+Searching by place name goes through OneMap, which needs an account login. The backend logs in with a free OneMap account and renews the token by itself (each token lasts 3 days). Until both values below are set, typing a place shows "Place search is down right now. Try Near me or a recent search." Near me, recent searches and the map keep working. Never paste the password into chat, an issue or a commit.
+
+1. **Register a free OneMap account.** Open <https://www.onemap.gov.sg/apidocs/register>. Fill in First Name, Last Name, Company (your own name is fine), Email, one User Group (for example *Others*), the type of application (*Website*), a line on the proposed use (for example "Address search for a carpark finder app"), and how you heard of OneMap. Tick the box accepting the Privacy Statement and API Terms of Use, then click **Register**.
+2. **Verify the email and set the password.** OneMap emails a confirmation code. Open the link in that email, or go to <https://www.onemap.gov.sg/apidocs/registerconfirm>. On *Confirm your OneMap API Account*, enter the email, the confirmation code, and a new password twice. The password must be 12 to 60 characters and meet at least 3 of: a lowercase letter, an uppercase letter, a number, a special character. Submit. This email and password are the two values for the next step.
+3. **Add both values to Render.** Sign in at <https://dashboard.render.com>, click the `ehparkleh-backend` service, then **Environment** in the left menu. Click **Add Environment Variable**. For the key type `ONEMAP_EMAIL` and for the value the account email. Click **Add Environment Variable** again: key `ONEMAP_PASSWORD`, value the account password. Click **Save, rebuild, and deploy** (if the button reads **Save Changes**, click that). Saving redeploys the backend.
+4. **Check it works** once the deploy shows *Live* (a few minutes):
+
+   ```bash
+   curl -s "https://ehparkleh-backend.onrender.com/api/geocode?q=ION%20Orchard"
+   ```
+
+   A JSON reply with `lat`, `lon` and `address` means place search is on. `{"detail":"Place search is temporarily unavailable"}` means the backend could not log in: check the email and password in Render for typos. After a failed login the backend waits a minute before trying again. The backend log names the reason (for example "OneMap login failed (HTTP 404)") and never the email, password or token.
 
 ### Checking which commit the backend is actually running
 

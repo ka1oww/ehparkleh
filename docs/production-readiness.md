@@ -72,7 +72,10 @@ shape.
 
 Address and supplemental-map failures have separate contracts. A valid empty
 OneMap response is a no-match; timeouts, upstream errors, and unusable response
-shapes return an error so the interface can offer a retry. The optional
+shapes return an error so the interface can offer a retry. OneMap search
+needs an account token: with no account configured, or a failed login, both
+address routes answer 503 "Place search is temporarily unavailable" and the
+interface says place search is down, with no retry. The optional
 Overpass request never blocks primary carpark results: on failure the backend
 falls back through multiple mirrors, then a cache covering the requested area
 (`X-EhParkLeh-Osm-State: stale`), then the OSM crawl committed at
