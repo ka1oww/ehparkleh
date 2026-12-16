@@ -534,6 +534,61 @@
   bottom: 20px;
 }
 
+/* The phone's credits fold behind a small (i) in the map's bottom-right
+   corner. The button is a full 44px target, drawn as a 22px disc so it stays
+   out of the way; tapping it opens the credits line beside it. */
+.leaflet-container .ehp-credits {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 2px 0 0;
+}
+.leaflet-container .ehp-credits__text {
+  border-radius: 8px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  color: var(--muted-foreground);
+  font-family: var(--font-body);
+  font-size: 11px;
+  line-height: 1.5;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+.leaflet-container .ehp-credits__text a {
+  color: var(--link);
+  text-decoration: none;
+}
+.ehp-credits__toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ehp-credits__icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+.ehp-credits__toggle[aria-expanded='true'] .ehp-credits__icon {
+  color: var(--foreground);
+}
+.ehp-credits__toggle:focus-visible {
+  outline: none;
+}
+.ehp-credits__toggle:focus-visible .ehp-credits__icon {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 /* The sheet's grip is the drag surface: the browser must not scroll or select
    text from it, so a drag moves the sheet and nothing else. */
 .sheet-grip {

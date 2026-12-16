@@ -5,7 +5,10 @@ import SmoothWheelZoom from './smoothWheelZoom'
 
 const leaflet = vi.hoisted(() => {
   const map = {
+    container: null as HTMLElement | null,
     addHandler: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
     fitBounds: vi.fn(),
     invalidateSize: vi.fn(),
     scrollWheelZoom: { enable: vi.fn() },
@@ -42,10 +45,33 @@ const leaflet = vi.hoisted(() => {
     cluster,
     L: {
       circleMarker: vi.fn(circleMarker),
-      control: { zoom: vi.fn(() => ({ addTo: vi.fn() })) },
+      control: {
+        zoom: vi.fn(() => ({ addTo: vi.fn() })),
+        attribution: vi.fn(() => ({ addTo: vi.fn() })),
+      },
+      // A custom control: addTo runs its onAdd and mounts the result in the
+      // map's container, as Leaflet would.
+      Control: {
+        extend: vi.fn(
+          (proto: { onAdd: (m: typeof map) => HTMLElement }) =>
+            class {
+              options: unknown
+              constructor(options?: unknown) {
+                this.options = options
+              }
+              addTo(m: typeof map) {
+                m.container?.append(proto.onAdd(m))
+                return this
+              }
+            },
+        ),
+      },
       divIcon: vi.fn((options: unknown) => options),
       latLngBounds: vi.fn((points: unknown) => points),
-      map: vi.fn(() => map),
+      map: vi.fn((el: HTMLElement) => {
+        map.container = el
+        return map
+      }),
       marker: vi.fn(marker),
       markerClusterGroup: vi.fn(() => cluster),
       tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
@@ -60,7 +86,14 @@ const leaflet = vi.hoisted(() => {
         disable() {}
       },
       Util: { requestAnimFrame: vi.fn(() => 0), cancelAnimFrame: vi.fn() },
-      DomEvent: { stop: vi.fn(), getWheelDelta: vi.fn(() => 0), on: vi.fn(), off: vi.fn() },
+      DomEvent: {
+        stop: vi.fn(),
+        getWheelDelta: vi.fn(() => 0),
+        on: vi.fn(),
+        off: vi.fn(),
+        disableClickPropagation: vi.fn(),
+        disableScrollPropagation: vi.fn(),
+      },
     },
     map,
   }
@@ -326,5 +359,37 @@ describe('Map popup numbering', () => {
     render(<Map {...props({ carparks: [carpark({ id: 'cp-x', address: 'Plain Block' })] })} />)
 
     expect(popupHtml()).toContain('1. Plain Block')
+  })
+})
+
+describe('Map credits', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  // Desktop keeps Leaflet's credits line, without Leaflet's own name and flag.
+  it('shows the credits line without the Leaflet prefix on desktop', () => {
+    const { container } = render(<Map {...props()} />)
+
+    const options = (leaflet.L.map.mock.calls[0] as unknown[])[1] as Record<string, unknown>
+    expect(options.attributionControl).toBe(false)
+    expect(leaflet.L.control.attribution).toHaveBeenCalledWith({ prefix: false })
+    expect(leaflet.L.Control.extend).not.toHaveBeenCalled()
+    expect(container.querySelector('.ehp-credits')).toBeNull()
+  })
+
+  // The phone folds them behind (i), but the providers' credits, links
+  // included, are still in the document a tap away.
+  it('keeps every map credit in the document when folded on a phone', () => {
+    const { container, getByRole } = render(<Map {...props({ compactCredits: true })} />)
+
+    expect(leaflet.L.control.attribution).not.toHaveBeenCalled()
+    const credits = container.querySelector('.ehp-credits__text')
+    expect(credits).not.toBeNull()
+    expect(credits?.textContent).toContain('Stadia Maps')
+    expect(credits?.textContent).toContain('OpenMapTiles')
+    expect(credits?.textContent).toContain('OpenStreetMap contributors')
+    expect(credits?.textContent).not.toContain('Leaflet')
+    expect(getByRole('button', { name: 'Map credits' })).toHaveAttribute('aria-expanded', 'false')
+    // A tap or drag on the map folds the credits again.
+    expect(leaflet.map.on).toHaveBeenCalledWith('click dragstart', expect.any(Function))
   })
 })

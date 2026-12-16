@@ -5,6 +5,7 @@ import 'leaflet.markercluster'
 import 'leaflet.markercluster/dist/MarkerCluster.css'
 import SmoothWheelZoom from './smoothWheelZoom'
 import { getAvailability, type AvailState } from './availability'
+import { MAP_CREDITS, buildCompactCredits } from './mapCredits'
 import { formatLotCount, statusLine, LED_HEX } from './lots'
 import type { FeedFreshness } from './freshness'
 import type { Carpark, OsmParking, LatLon } from './types'
@@ -246,6 +247,11 @@ interface MapProps {
    * so follow it. Desktop resizes only with the window, which Leaflet handles.
    */
   observeResize?: boolean
+  /**
+   * Phone layout only: fold the map credits behind a small (i) button instead
+   * of a full-width line. Read once, when the map is created.
+   */
+  compactCredits?: boolean
 }
 
 interface MarkerMeta {
@@ -300,6 +306,24 @@ function spatialSignature(center: LatLon, carparks: Carpark[]): string {
   ].join('|')
 }
 
+// The phone's folded credits as a Leaflet control in the bottom-right corner.
+// Taps on it stay off the map, and a tap or drag on the map folds it again.
+function addCompactCredits(map: L.Map): void {
+  const credits = buildCompactCredits()
+  const CompactCreditsControl = L.Control.extend({
+    onAdd(m: L.Map) {
+      L.DomEvent.disableClickPropagation(credits.root)
+      L.DomEvent.disableScrollPropagation(credits.root)
+      m.on('click dragstart', credits.collapse)
+      return credits.root
+    },
+    onRemove(m: L.Map) {
+      m.off('click dragstart', credits.collapse)
+    },
+  })
+  new CompactCreditsControl({ position: 'bottomright' }).addTo(map)
+}
+
 function Map({
   center,
   carparks,
@@ -312,6 +336,7 @@ function Map({
   availabilityFreshness = 'fresh',
   fitPaddingTop,
   observeResize = false,
+  compactCredits = false,
 }: MapProps) {
   const mapRef = useRef<HTMLDivElement>(null)
   const instanceRef = useRef<L.Map | null>(null)
@@ -344,7 +369,13 @@ function Map({
       // zoom control by default — one covered the other. Desktop.dc.html draws
       // the +/- buttons in the top-right corner, so that is where they go, and
       // both are usable again.
-      const map = L.map(mapRef.current, { zoomControl: false, ...ZOOM_FEEL }).setView(
+      // The credits control is added by hand below, so it can drop Leaflet's
+      // own name and flag and, on a phone, fold away.
+      const map = L.map(mapRef.current, {
+        zoomControl: false,
+        attributionControl: false,
+        ...ZOOM_FEEL,
+      }).setView(
         [center.lat, center.lon],
         15,
       )
@@ -353,6 +384,8 @@ function Map({
       map.addHandler('scrollWheelZoom', SmoothWheelZoom)
       map.scrollWheelZoom.enable()
       L.control.zoom({ position: 'topright' }).addTo(map)
+      if (compactCredits) addCompactCredits(map)
+      else L.control.attribution({ prefix: false }).addTo(map)
       // Stadia Maps "Alidade Smooth": a muted basemap so the gantry boards pop.
       // Authenticated by domain (localhost for dev, the production origin
       // registered in the Stadia dashboard) — no key in the bundle. Within
@@ -361,10 +394,7 @@ function Map({
       // style follows the system theme; a lit board on a white map at 1am is
       // the one thing the design is emphatic about not doing.
       const tiles = L.tileLayer(tileUrl(prefersDark()), {
-        attribution:
-          '&copy; <a href="https://stadiamaps.com/" target="_blank" rel="noopener">Stadia Maps</a> ' +
-          '&copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ' +
-          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+        attribution: MAP_CREDITS,
         maxZoom: 20,
       }).addTo(map)
       tilesRef.current = tiles
