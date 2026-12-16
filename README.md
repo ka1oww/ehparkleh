@@ -122,7 +122,7 @@ Searching by place name goes through OneMap, which needs an account login. The b
    curl -s "https://ehparkleh-backend.onrender.com/api/geocode?q=ION%20Orchard"
    ```
 
-   A JSON reply with `lat`, `lon` and `address` means place search is on. `{"detail":"Place search is temporarily unavailable"}` means the backend could not log in: check the email and password in Render for typos. After a failed login the backend waits a minute before trying again. The backend log names the reason (for example "OneMap login failed (HTTP 404)") and never the email, password or token.
+   A JSON reply with `lat`, `lon` and `address` means place search is on. `{"detail":"Place search is temporarily unavailable"}` means the backend could not log in: check the email and password in Render for typos. After a failed login, or a search OneMap rejects even with a fresh token, the backend waits a minute before logging in again. The backend log names the reason (for example "OneMap login failed (HTTP 404)") and never the email, password or token.
 
 ### Checking which commit the backend is actually running
 
