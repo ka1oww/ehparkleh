@@ -19,6 +19,8 @@ import logging
 from pathlib import Path
 
 from restricted import RestrictedDataError, load_restricted_areas
+import arrival_forecast
+import forecast_core
 
 # One definition of the cross-layer dedup radius for the build and the live
 # /api/parking/osm layer alike (see backend/restricted.py for the precedent):
@@ -65,6 +67,11 @@ DEPLOYED_COMMIT = os.getenv("RENDER_GIT_COMMIT", "")
 # cache refreshes reuse connections. Tests may still inject a purpose-built
 # client into the cache accessors.
 _upstream_client: Optional[httpx.AsyncClient] = None
+
+# The arrival forecast (backend/arrival_forecast.py), or None when its model
+# artefact is missing or unreadable: then /api/forecast answers 503 and the app
+# shows no forecast line, and everything else is served as before.
+_forecast_service: Optional[arrival_forecast.ForecastService] = None
 
 # Google Places API config (used by the Phase 1 enrichment crawler).
 GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_API_KEY", "")
@@ -129,11 +136,13 @@ async def lifespan(_app: FastAPI):
     # Load the static carpark dataset once at startup.
     global _carpark_cache, _upstream_client
     global _avail_refresh_task, _ev_refresh_task, _datamall_refresh_task
+    global _forecast_service
     _carpark_cache = load_carpark_records()
     # Load the restricted-area polygons up front so a missing or truncated set
     # aborts the boot instead of silently serving unfiltered results.
     restricted_areas = get_restricted_areas()
     _upstream_client = httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=10.0))
+    _forecast_service = load_forecast_service()
     logger.info(
         "process_boot boot_id=%s booted_at=%s carparks=%d data_file=%s restricted_areas=%d",
         PROCESS_BOOT_ID,
@@ -147,6 +156,8 @@ async def lifespan(_app: FastAPI):
         # The same single-flight helper is used by /health, so a scheduled
         # health ping repairs an empty/expired cache before the next search.
         prime_live_feed_caches(trigger="startup")
+        if _forecast_service is not None:
+            _forecast_service.prime()
         yield
     finally:
         # A shutdown must not leave refresh tasks using a client that has just
@@ -163,6 +174,9 @@ async def lifespan(_app: FastAPI):
         _avail_refresh_task = None
         _ev_refresh_task = None
         _datamall_refresh_task = None
+        if _forecast_service is not None:
+            await _forecast_service.close()
+            _forecast_service = None
         await _upstream_client.aclose()
         _upstream_client = None
 
@@ -274,6 +288,34 @@ class Carpark(BaseModel):
     # Self-service car wash (Beaver / QE) inside the carpark, from Google Places.
     carwash: bool = False
     carwash_operator: Optional[str] = None
+
+
+class ForecastItem(BaseModel):
+    carpark: str
+    # The model's median: the line on the card reads "About <lots_available>".
+    lots_available: int
+    # The 80 % range: the 10th and 90th percentiles.
+    p10: int
+    p90: int
+    # The time the forecast is for, Singapore time (ISO 8601).
+    at: str
+
+
+class ForecastGap(BaseModel):
+    carpark: str
+    # not_modelled: no history for it (not an HDB feed carpark, or one the
+    #   model excludes); no_live_reading: no usable count right now.
+    reason: str
+
+
+class ForecastResponse(BaseModel):
+    # The live snapshot the forecast starts from, and the time it is for.
+    origin: str
+    at: str
+    forecasts: list[ForecastItem]
+    unavailable: list[ForecastGap]
+    model_version: int
+    history_to: str
 
 
 class OsmParking(BaseModel):
@@ -1382,6 +1424,8 @@ def prime_live_feed_caches(
 @app.get("/health")
 async def health():
     prime_live_feed_caches(trigger="health")
+    if _forecast_service is not None:
+        _forecast_service.prime()
     return {
         "status": "ok",
         "carparks_loaded": len(_carpark_cache),
@@ -1691,6 +1735,104 @@ async def get_carparks(
         len(results),
     )
     return results
+
+
+def load_forecast_service() -> Optional[arrival_forecast.ForecastService]:
+    """The forecast service, or None (logged) when the model cannot be loaded."""
+    try:
+        model = forecast_core.load_model()
+    except Exception as exc:
+        logger.warning("forecast_model result=unavailable error_type=%s", type(exc).__name__)
+        return None
+    logger.info(
+        "forecast_model result=loaded version=%s carparks=%d history_to=%s",
+        model.meta.get("version"),
+        len(model.carparks),
+        model.meta.get("history_to"),
+    )
+    return arrival_forecast.ForecastService(model, _active_upstream_client)
+
+
+def _forecast_keys(card_ids: list[str]) -> dict[str, Optional[str]]:
+    """The data.gov.sg carpark number behind each served card id, if it has one.
+
+    HDB cards are keyed by their feed number. URA and DataMall cards carry a
+    prefixed id (their live counts come from elsewhere), so they have no
+    history and no forecast; nor has an id the dataset does not serve.
+    """
+    wanted = dict.fromkeys(card_ids)
+    keys: dict[str, Optional[str]] = {cid: None for cid in wanted}
+    for cp in _carpark_cache:
+        cid = cp["id"]
+        if cid in wanted and cp.get("availability_key") == cid:
+            keys[cid] = cid
+    return keys
+
+
+def _sgt_iso(t: datetime) -> str:
+    return t.replace(tzinfo=arrival_forecast.SGT).isoformat()
+
+
+@app.get("/api/forecast", response_model=ForecastResponse)
+async def get_forecast(
+    response: Response,
+    carpark: list[str] = Query(..., description="Card ids, repeated: ?carpark=BE3&carpark=BE4"),
+    arrive: datetime = Query(..., description="Arrival time, ISO 8601; no offset means Singapore time"),
+):
+    """Forecast free lots at ``arrive`` for each carpark: the median and the 80 % range.
+
+    Only HDB carparks in the data.gov.sg feed have history; any other carpark,
+    or one with no live count now, is listed under ``unavailable`` and gets no
+    number. The arrival time is rounded to 5 minutes and must be in the next
+    two hours.
+    """
+    if len(carpark) > arrival_forecast.MAX_CARPARKS_PER_REQUEST:
+        raise HTTPException(
+            status_code=422,
+            detail=f"At most {arrival_forecast.MAX_CARPARKS_PER_REQUEST} carparks per request.",
+        )
+    service = _forecast_service
+    if service is None:
+        raise HTTPException(status_code=503, detail="Forecasts are not available right now.")
+    started = time.perf_counter()
+    keys = _forecast_keys(carpark)
+    try:
+        result = await service.forecast([k for k in keys.values() if k], arrive)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except arrival_forecast.ForecastUnavailable as exc:
+        logger.warning("request_timing endpoint=forecast result=unavailable reason=%s", exc)
+        raise HTTPException(
+            status_code=503, detail="Forecasts are not available right now."
+        ) from exc
+    at = _sgt_iso(result.target)
+    gaps = [
+        ForecastGap(carpark=cid, reason="not_modelled" if key is None else result.unavailable[key])
+        for cid, key in keys.items()
+        if key is None or key in result.unavailable
+    ]
+    response.headers["Cache-Control"] = "no-store"
+    logger.info(
+        "request_timing endpoint=forecast boot_id=%s total_ms=%.1f carparks=%d forecasts=%d "
+        "horizon_min=%.0f snapshot_fetches=%d",
+        PROCESS_BOOT_ID,
+        (time.perf_counter() - started) * 1000,
+        len(keys),
+        len(result.forecasts),
+        (result.target - result.origin).total_seconds() / 60,
+        service.cache.fetches,
+    )
+    return ForecastResponse(
+        origin=_sgt_iso(result.origin),
+        at=at,
+        forecasts=[
+            ForecastItem(carpark=f.carpark, lots_available=f.lots_available, p10=f.p10, p90=f.p90, at=at)
+            for f in result.forecasts
+        ],
+        unavailable=gaps,
+        model_version=int(service.model.meta.get("version", 0)),
+        history_to=str(service.model.meta.get("history_to", "")),
+    )
 
 
 # Short TTL cache for the live OSM/Overpass layer, keyed by rounded coords +

@@ -21,6 +21,8 @@ import { readInstallPromptShown } from './useInstallPrompt'
 import { activeFilterLabel } from './filterLabel'
 import { priceValue } from './pricing'
 import { compareBestBet } from './bestBet'
+import { estimateArrival } from './arrival'
+import { fetchForecasts, type ForecastRequest } from './forecast'
 import {
   liveFeedFreshness,
   nextLiveFeedFreshnessTransition,
@@ -30,6 +32,7 @@ import {
 } from './freshness'
 import type {
   Carpark,
+  CarparkForecast,
   OsmParking,
   Suggestion,
   GeocodeResult,
@@ -278,6 +281,9 @@ function useIsMobile() {
 export default function App() {
   const isMobile = useIsMobile()
   const [userLocation, setUserLocation] = useState<LatLon | null>(null)
+  // Read by the arrival estimate when results land, which can be in the same
+  // tick as the Near me fix that set it, before a re-render.
+  const userLocationRef = useRef<LatLon | null>(null)
   const [view, setView] = useState<View>('list')
   // Read once per open. A filtered snapshot must put its chips back before the
   // first paint — via the initialisers below — so the "Showing X only" eyebrow,
@@ -299,6 +305,9 @@ export default function App() {
   const [hasEv, setHasEv] = useState(snapFilters?.hasEv === true)
   const [hasCarwash, setHasCarwash] = useState(snapFilters?.hasCarwash === true)
   const [carparks, setCarparks] = useState<Carpark[]>([])
+  // Arrival forecasts for the live results, by carpark id. Only the current
+  // search's own answers ever land here; restored results have none.
+  const [forecasts, setForecasts] = useState<Record<string, CarparkForecast>>({})
   const [carparksAreUnfiltered, setCarparksAreUnfiltered] = useState(
     !snapFilters ||
       ((snapFilters.category ?? null) === null &&
@@ -488,6 +497,26 @@ export default function App() {
         if (requestVersion !== requestVersionRef.current) return
 
         setCarparks(hdbData)
+        setForecasts({})
+        // The forecast line fills in after the live counts, which never wait
+        // for it. The arrival time is estimated once, here, from the distance:
+        // from the driver's last Near me fix if there is one, else from the
+        // searched place. Carparks with no live count get no forecast.
+        const forecastNow = Date.now()
+        const forecastRequests: ForecastRequest[] = []
+        for (const cp of hdbData) {
+          if (cp.lots_available === null) continue
+          const from = userLocationRef.current
+          const distance = from ? metresBetween(from.lat, from.lon, cp.lat, cp.lon) : cp.distance_m
+          const arrive = estimateArrival(distance, forecastNow)
+          if (arrive !== null) forecastRequests.push({ id: cp.id, arrive })
+        }
+        if (forecastRequests.length > 0) {
+          void fetchForecasts(API_BASE, forecastRequests, ac.signal).then((found) => {
+            if (ac.signal.aborted || requestVersion !== requestVersionRef.current) return
+            setForecasts(found)
+          })
+        }
         setFeedSnapshot(responseSnapshot)
         setFreshnessNow(Date.now())
         setDataAsOf(Date.now())
@@ -791,6 +820,7 @@ export default function App() {
         // The fix itself is good regardless of which destination is on screen:
         // "You are here" is about the driver, not the search.
         setUserLocation(loc)
+        userLocationRef.current = loc
         if (destinationSeq !== destinationSeqRef.current) return
         const inSG = loc.lat >= 1.13 && loc.lat <= 1.5 && loc.lon >= 103.55 && loc.lon <= 104.15
         if (!inSG) {
@@ -911,10 +941,12 @@ export default function App() {
 
   const allParking: ParkingEntry[] = useMemo(
     () => [
-      ...carparks.map((cp): ParkingEntry => ({ ...cp, source: 'hdb' })),
+      ...carparks.map(
+        (cp): ParkingEntry => ({ ...cp, forecast: forecasts[cp.id] ?? null, source: 'hdb' }),
+      ),
       ...visibleOsm.map((cp): ParkingEntry => ({ ...cp, source: 'osm' })),
     ],
-    [carparks, visibleOsm],
+    [carparks, forecasts, visibleOsm],
   )
 
   const sortedParking = useMemo(
