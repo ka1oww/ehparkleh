@@ -1,16 +1,7 @@
 import { Check, Gift, Zap, Droplets } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { RadiusSelect } from '@/components/RadiusSelect'
-
-// Category filter chips, mapped to the backend `category` query param.
-// null = "All" (no category filter).
-const CATEGORY_CHIPS: { label: string; value: string | null }[] = [
-  { label: 'All', value: null },
-  { label: 'HDB', value: 'HDB' },
-  { label: 'Malls', value: 'Mall' },
-  { label: 'Street', value: 'Street' },
-  { label: 'Private', value: 'Private' },
-]
+import { CATEGORY_CHIPS } from '@/filterState'
 
 interface Props {
   category: string | null
@@ -27,7 +18,7 @@ interface Props {
   onRadius: (r: number) => void
 }
 
-function Chip({
+export function Chip({
   active,
   onClick,
   children,

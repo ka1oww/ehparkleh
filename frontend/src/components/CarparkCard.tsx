@@ -6,6 +6,7 @@ import { AvailabilityChip } from '@/components/AvailabilityChip'
 import { GantryHero, ErpStrip } from '@/components/GantryHero'
 import { freeParkingHeadline, parseFreeParking } from '@/rules'
 import { isFullHouse } from '@/lots'
+import { gmapsHref, wazeHref } from '@/navLinks'
 import type { FeedFreshness } from '@/freshness'
 import type { ParkingEntry } from '@/types'
 
@@ -25,15 +26,6 @@ interface Props {
   stale?: boolean
 }
 
-function gmapsHref(lat: number, lon: number): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`
-}
-
-// Waze universal deep link: opens the Waze app (or web) and starts navigation
-// to the coordinates. navigate=yes routes immediately.
-function wazeHref(lat: number, lon: number): string {
-  return `https://www.waze.com/ul?ll=${lat},${lon}&navigate=yes`
-}
 
 // Distance switches to km past 1000m for glanceability.
 function fmtDistance(m: number): string {
@@ -51,7 +43,7 @@ function fmtDistance(m: number): string {
 // sitting next to a link that plainly says "Waze" — so drivers read the Google
 // link as gone. The eyebrow under the copy names the destination, and the
 // accessible name says it too, without touching the captain's wording.
-function NavigateCta({ lat, lon }: { lat: number; lon: number }) {
+export function NavigateCta({ lat, lon }: { lat: number; lon: number }) {
   return (
     <a
       href={gmapsHref(lat, lon)}
@@ -73,7 +65,7 @@ function NavigateCta({ lat, lon }: { lat: number; lon: number }) {
 }
 
 // A secondary navigation deep-link.
-function NavLink({ href, label, icon: Icon }: { href: string; label: string; icon: LucideIcon }) {
+export function NavLink({ href, label, icon: Icon }: { href: string; label: string; icon: LucideIcon }) {
   return (
     <a
       href={href}
@@ -88,7 +80,7 @@ function NavLink({ href, label, icon: Icon }: { href: string; label: string; ico
   )
 }
 
-function ShareButton({ name, lat, lon }: { name: string; lat: number; lon: number }) {
+export function ShareButton({ name, lat, lon }: { name: string; lat: number; lon: number }) {
   const [copied, setCopied] = useState(false)
   async function share(e: React.MouseEvent) {
     e.stopPropagation()
@@ -118,7 +110,7 @@ function ShareButton({ name, lat, lon }: { name: string; lat: number; lon: numbe
   )
 }
 
-function StarButton({ active, onClick }: { active: boolean; onClick: () => void }) {
+export function StarButton({ active, onClick }: { active: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -139,7 +131,7 @@ function StarButton({ active, onClick }: { active: boolean; onClick: () => void 
   )
 }
 
-function LiveBadge({ freshness }: { freshness: FeedFreshness }) {
+export function LiveBadge({ freshness }: { freshness: FeedFreshness }) {
   const label = freshness === 'fresh' ? 'Live' : freshness === 'recent' ? 'Recent' : 'Saved'
   return (
     <span
@@ -171,7 +163,7 @@ function LiveBadge({ freshness }: { freshness: FeedFreshness }) {
 // EV charging badge. Shows the live "N/M free" count when the availability feed
 // is up (green when >0 free), else a static "EV charging" pill. A ⚡ + "fast"
 // hint marks DC fast chargers (>=43 kW).
-function EvBadge({
+export function EvBadge({
   available,
   total,
   maxPowerKw,
@@ -213,7 +205,7 @@ function Distance({ m }: { m: number }) {
 
 // The category, as the small caps pill the signboards use: biscuit for the
 // public estate carparks, a red-tinted one for the malls.
-function CategoryPill({ category }: { category: string }) {
+export function CategoryPill({ category }: { category: string }) {
   return (
     <span
       className={cn(
@@ -228,7 +220,7 @@ function CategoryPill({ category }: { category: string }) {
   )
 }
 
-function FreeSunPhPill({ text }: { text: string }) {
+export function FreeSunPhPill({ text }: { text: string }) {
   return (
     <div className="mt-2 inline-flex max-w-full items-start gap-1.5 rounded-md bg-avail-free/10 px-2 py-1 text-xs font-semibold text-avail-free">
       <span className="mt-0.5 shrink-0" aria-hidden="true">●</span>

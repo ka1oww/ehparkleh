@@ -35,6 +35,18 @@ export interface ResolvedRate {
   sunday_ph_raw: string | null
 }
 
+/**
+ * A forecast lot count for a carpark, if the API supplies one. The backend
+ * does not send this yet: the field is the card's slot for it, and the card
+ * stays silent while it is absent (see forecast.ts).
+ */
+export interface CarparkForecast {
+  /** Lots expected to be free at `at`. */
+  lots_available: number
+  /** ISO 8601 time the forecast is for. */
+  at: string
+}
+
 /** /api/carparks item (backend Carpark model). */
 export interface Carpark {
   id: string
@@ -59,6 +71,8 @@ export interface Carpark {
   ev_max_power_kw: number | null
   carwash: boolean
   carwash_operator: string | null
+  /** Optional forecast; absent until the API provides one. */
+  forecast?: CarparkForecast | null
   // Legacy display fields read by the existing UI. Kept optional so behaviour
   // is preserved verbatim during the migration.
   cost_per_30min?: number

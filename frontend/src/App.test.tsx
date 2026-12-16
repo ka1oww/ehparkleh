@@ -36,6 +36,25 @@ const spotsNearby = (n: number, order = 'nearest first') =>
 const lastMapProps = () =>
   (MapMock.mock.calls as unknown[][]).at(-1)?.[0] as { osmParking: unknown[] } | undefined
 
+// Make the app see a phone: the mobile width query matches, nothing else does.
+const stubPhone = () => {
+  const matchMedia = vi.fn(
+    (query: string) =>
+      ({
+        matches: query === '(max-width: 767.98px)',
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  )
+  vi.stubGlobal('matchMedia', matchMedia)
+  return matchMedia
+}
+
 const carpark = (id: string, address = id) => ({
   id,
   name: null,
@@ -445,26 +464,14 @@ describe('App search result states', () => {
     expect(await screen.findByText(/Location is blocked for this site/i)).toBeInTheDocument()
   })
 
-  it('keeps the lazy map out of the initial mobile list view', async () => {
-    const matchMedia = vi.fn(
-      () =>
-        ({
-          matches: true,
-          media: '(max-width: 767.98px)',
-          onchange: null,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          addListener: () => {},
-          removeListener: () => {},
-          dispatchEvent: () => false,
-        }) as unknown as MediaQueryList,
-    )
-    vi.stubGlobal('matchMedia', matchMedia)
+  it('keeps the lazy map out of a phone that has not searched yet', async () => {
+    const matchMedia = stubPhone()
+    window.history.replaceState(null, '', '/')
     vi.stubGlobal('fetch', vi.fn(async () => okJson([])))
 
     render(<App />)
 
-    await screen.findByText(/No public carpark here leh/i)
+    expect(await screen.findByText('Where to, boss?')).toBeInTheDocument()
     expect(matchMedia).toHaveBeenCalledWith('(max-width: 767.98px)')
     expect(MapMock).not.toHaveBeenCalled()
   })
@@ -1225,7 +1232,7 @@ describe('App saved carparks', () => {
     await screen.findByText('Blk 678A CCK Crescent')
 
     fireEvent.click(screen.getByRole('button', { name: /save carpark/i }))
-    fireEvent.click(screen.getByRole('button', { name: 'saved' }))
+    fireEvent.click(screen.getByRole('button', { name: /^saved ones/i }))
 
     expect(screen.getByText('Blk 678A CCK Crescent')).toBeInTheDocument()
     expect(screen.getByText('062')).toBeInTheDocument()
@@ -1238,7 +1245,7 @@ describe('App saved carparks', () => {
 
     unmount()
     render(<App />)
-    fireEvent.click(screen.getAllByRole('button', { name: 'saved' })[0])
+    fireEvent.click(screen.getByRole('button', { name: /^saved ones/i }))
     expect(await screen.findByText('Blk 678A CCK Crescent')).toBeInTheDocument()
   })
 
@@ -1247,7 +1254,7 @@ describe('App saved carparks', () => {
     render(<App />)
     await screen.findByText(/No public carpark here leh/i)
 
-    fireEvent.click(screen.getByRole('button', { name: 'saved' }))
+    fireEvent.click(screen.getByRole('button', { name: /^saved ones/i }))
     expect(screen.getByText('Nothing saved yet')).toBeInTheDocument()
     // The hint names the exact gesture, in the captain's words.
     expect(screen.getByText('Tap the star on the carpark to save it.')).toBeInTheDocument()
@@ -1335,5 +1342,152 @@ describe('App mobile header', () => {
     const lockup = taglines[0].closest('div[class*="md:inline-flex"]')
     expect(lockup).not.toBeNull()
     expect(lockup?.className).toMatch(/(^|\s)hidden(\s|$)/)
+  })
+})
+
+describe('App on a phone', () => {
+  const live = (id: string, address: string, distance_m: number, lots_available: number | null) => ({
+    ...carpark(id, address),
+    distance_m,
+    lots_available,
+  })
+
+  it('puts the map behind a results sheet once there are results, with no List and Map tabs', async () => {
+    stubPhone()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/api/carparks') ? okJson([carpark('cp-1', 'Carpark 1')]) : okJson([]),
+      ),
+    )
+    const { container } = render(<App />)
+    await screen.findByText('Carpark 1')
+
+    // The map is mounted and on screen, not waiting behind a Map tab.
+    expect(MapMock).toHaveBeenCalled()
+    expect((lastMapProps() as unknown as { visible: boolean }).visible).toBe(true)
+    expect(screen.queryByRole('button', { name: 'list' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'map' })).not.toBeInTheDocument()
+
+    // The results live in the sheet, with a handle that works without dragging.
+    const sheet = container.querySelector('[data-sheet-snap]')
+    expect(sheet).not.toBeNull()
+    expect(sheet?.getAttribute('data-sheet-snap')).toBe('half')
+    fireEvent.click(screen.getByRole('button', { name: /results sheet/i }))
+    expect(sheet?.getAttribute('data-sheet-snap')).toBe('full')
+
+    // The search shrinks to a pill that names the place and the radius.
+    expect(screen.getByRole('button', { name: /search again\. showing shared location, within 500 m/i })).toBeInTheDocument()
+  })
+
+  it('sorts best bet first by default: live lots, then no data, then full', async () => {
+    stubPhone()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/api/carparks')
+          ? okJson(
+              [
+                live('full', 'Full block', 50, 0),
+                live('unknown', 'No data mall', 80, null),
+                live('far', 'Far block with lots', 300, 40),
+                live('near', 'Near block with lots', 200, 12),
+              ],
+              liveHeaders(Date.now() + 60_000),
+            )
+          : okJson([]),
+      ),
+    )
+    const { container } = render(<App />)
+    await screen.findByText('Full block')
+
+    expect(spotsNearby(4, 'best bet first')).toBeInTheDocument()
+    const order = Array.from(container.querySelectorAll('[data-entry-id]')).map((el) =>
+      el.getAttribute('data-entry-id'),
+    )
+    expect(order).toEqual(['near', 'far', 'unknown', 'full'])
+    // The map pins are numbered in the same order.
+    expect((lastMapProps() as unknown as { ranks: Record<string, number> }).ranks).toEqual({
+      near: 1,
+      far: 2,
+      unknown: 3,
+      full: 4,
+    })
+  })
+
+  it('keeps nearest first on desktop, where best bet is not offered', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/api/carparks')
+          ? okJson([live('full', 'Full block', 50, 0), live('near', 'Near block with lots', 200, 12)])
+          : okJson([]),
+      ),
+    )
+    render(<App />)
+    await screen.findByText('Full block')
+
+    expect(spotsNearby(2, 'nearest first')).toBeInTheDocument()
+    const options = Array.from(
+      screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort' }).options,
+    ).map((o) => o.value)
+    expect(options).toEqual(['distance', 'availability', 'price'])
+  })
+
+  it('shows the live count as the hero and no forecast line when the API sends none', async () => {
+    stubPhone()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/api/carparks')
+          ? okJson([live('cp-1', 'Carpark 1', 120, 62)], liveHeaders(Date.now() + 60_000))
+          : okJson([]),
+      ),
+    )
+    const { container } = render(<App />)
+    await screen.findByText('Carpark 1')
+
+    expect(container.querySelector('[data-led-tile]')?.textContent).toContain('062')
+    expect(container.querySelector('[data-forecast-line]')).toBeNull()
+    expect(screen.queryByText('FORECAST')).not.toBeInTheDocument()
+  })
+
+  it('moves the out-of-date notice onto the numbers', async () => {
+    stubPhone()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/api/carparks')
+          ? okJson([live('cp-1', 'Carpark 1', 120, 62)], {
+              ...liveHeaders(Date.now() + 60_000),
+              'X-EhParkLeh-Availability-State': 'stale',
+            })
+          : okJson([]),
+      ),
+    )
+    render(<App />)
+    await screen.findByText('Carpark 1')
+
+    expect(screen.queryByText(/Lot counts are from a recent update/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /from a recent update, may be out of date/i })).toBeInTheDocument()
+  })
+
+  it('floats the common filters as chips and keeps the rest behind Filters', async () => {
+    stubPhone()
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => okJson([carpark('cp-1', 'Carpark 1')]))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+    await screen.findByText('Carpark 1')
+
+    const chips = screen.getByRole('group', { name: 'Quick filters' })
+    expect(
+      Array.from(chips.querySelectorAll('button')).map((b) => b.textContent),
+    ).toEqual(['All', 'HDB', 'Has lots', 'EV', 'Malls'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Filters' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /free sun/i }))
+    // One more filter in force that the chip row does not show.
+    expect(screen.getByRole('button', { name: 'Filters, 1 more in use' })).toBeInTheDocument()
   })
 })

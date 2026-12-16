@@ -514,3 +514,66 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ---- Phone results screen: the map, with the results in a sheet over it. */
+
+/* The shell is exactly the visible viewport, so the sheet's bottom edge sits
+   on the screen's bottom edge as the browser bars come and go. */
+.mobile-shell {
+  flex: none;
+  height: 100%;
+  height: 100dvh;
+}
+
+/* Pinch zooms the phone map, so its +/- buttons go; the credits stay, lifted
+   clear of the sheet's rounded top, which overlaps the map by 20px. */
+.mobile-map .leaflet-control-zoom {
+  display: none;
+}
+.mobile-map .leaflet-bottom {
+  bottom: 20px;
+}
+
+/* The sheet's grip is the drag surface: the browser must not scroll or select
+   text from it, so a drag moves the sheet and nothing else. */
+.sheet-grip {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+}
+.results-sheet.is-dragging .sheet-grip {
+  cursor: grabbing;
+}
+
+/* Settling onto a resting point animates transform only. Kept out of the
+   reduced-motion case entirely, so it simply snaps there. */
+@media (prefers-reduced-motion: no-preference) {
+  .results-sheet {
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+.results-sheet.is-dragging {
+  transition: none;
+}
+
+/* The phone's Filters panel: a native modal dialog sitting on the bottom edge. */
+.filters-dialog {
+  width: 100%;
+  max-width: 32rem;
+  max-height: min(85dvh, 100%);
+  margin: auto auto 0;
+  padding: 1rem 1rem max(1rem, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.18);
+}
+.filters-dialog:modal {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.filters-dialog::backdrop {
+  background: rgba(42, 35, 32, 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

@@ -19,6 +19,8 @@ interface Props {
   recents: RecentSearch[]
   onPickRecent: (r: RecentSearch) => void
   onClearRecents: () => void
+  /** Focus the field on mount: the phone's "search again" panel opens ready to type. */
+  autoFocus?: boolean
 }
 
 const LISTBOX_ID = 'searchbar-listbox'
@@ -94,6 +96,7 @@ export function SearchBar({
   recents,
   onPickRecent,
   onClearRecents,
+  autoFocus = false,
 }: Props) {
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
@@ -268,6 +271,7 @@ export function SearchBar({
             />
             <input
               ref={inputRef}
+              autoFocus={autoFocus}
               value={query}
               onChange={handleChange}
               onKeyDown={handleKeyDown}

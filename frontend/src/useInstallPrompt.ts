@@ -34,6 +34,26 @@ function isSafari(): boolean {
   return /safari/i.test(ua) && !/crios|fxios|edgios|chrome|android/i.test(ua)
 }
 
+// The phone shows the install prompt on one visit only, dismissed or not.
+const SHOWN_KEY = 'ehparkleh:install-shown'
+
+/** Whether the phone's one-time install prompt has already had its turn. */
+export function readInstallPromptShown(): boolean {
+  try {
+    return localStorage.getItem(SHOWN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function markInstallPromptShown() {
+  try {
+    localStorage.setItem(SHOWN_KEY, '1')
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export function useInstallPrompt() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null)
   const [installed, setInstalled] = useState(isStandalone)
