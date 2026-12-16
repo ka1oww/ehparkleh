@@ -1,0 +1,9 @@
+# Offline forecast research (backfill and backtest). Not installed on the
+# backend server: backend/requirements.txt stays as it is.
+# Pinned for reproducible results. Bump deliberately, not implicitly.
+numpy==2.5.5
+pandas==3.1.2
+pyarrow==26.0.1
+scikit-learn==1.10.0
+# Test-only
+pytest==9.2.0
