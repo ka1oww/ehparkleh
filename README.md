@@ -69,6 +69,10 @@ The backend sends cache state and freshness deadlines in response headers. The f
 
 EhParkLeh finds parking. It does not handle payment, booking, or accounts.
 
+## Forecast research
+
+The app shows the live lot count. [`forecast/`](forecast/) holds offline research into forecasting the count on arrival instead: a backfill of a year of data.gov.sg history, and a walk-forward backtest of naive baselines against a first model, 30 and 60 minutes ahead. Results and limits are in [`docs/forecast-backtest.md`](docs/forecast-backtest.md). The app does not use any forecast yet.
+
 ## Run locally
 
 ### Backend
