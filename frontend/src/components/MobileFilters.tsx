@@ -10,13 +10,18 @@ import { CATEGORY_CHIPS, type FilterHandlers, type FilterState } from '@/filterS
 // Car wash, the radius) sits behind the Filters button, in a native <dialog>.
 
 // A chip over the map: white on the map, kaya when on, as the artboard draws it.
+// In the desktop rail the chips are glass instead (see .glass-rail .rail-chip).
+type ChipLayout = 'float' | 'rail'
+
 function FloatChip({
   active,
   onClick,
+  layout,
   children,
 }: {
   active: boolean
   onClick: () => void
+  layout: ChipLayout
   children: React.ReactNode
 }) {
   return (
@@ -25,9 +30,14 @@ function FloatChip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap shadow-[0_1px_5px_rgba(0,0,0,0.15)] transition-colors',
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-        active ? 'bg-primary text-primary-foreground' : 'bg-card text-ink hover:bg-secondary',
+        layout === 'rail'
+          ? 'rail-chip h-[38px] border-[1.5px] font-bold'
+          : 'min-h-11 font-semibold shadow-[0_1px_5px_rgba(0,0,0,0.15)]',
+        active
+          ? 'border-primary bg-primary text-primary-foreground'
+          : 'border-hairline bg-card text-ink hover:bg-secondary',
       )}
     >
       {children}
@@ -38,29 +48,42 @@ function FloatChip({
 export function MobileFilterChips({
   filters,
   handlers,
+  layout = 'float',
 }: {
   filters: FilterState
   handlers: FilterHandlers
+  /**
+   * 'float': the phone's one sideways-scrolling row over the map. 'rail': the
+   * desktop rail's row, which wraps instead of scrolling, so no chip is ever
+   * cut off at the rail's edge.
+   */
+  layout?: ChipLayout
 }) {
   return (
     <div
       role="group"
       aria-label="Quick filters"
-      className="no-scrollbar pointer-events-auto flex items-center gap-2 overflow-x-auto overscroll-x-contain px-3.5 py-1"
+      data-chip-layout={layout}
+      className={cn(
+        'pointer-events-auto flex items-center gap-2',
+        layout === 'rail'
+          ? 'flex-wrap'
+          : 'no-scrollbar overflow-x-auto overscroll-x-contain px-3.5 py-1',
+      )}
     >
-      <FloatChip active={filters.category === null} onClick={() => handlers.onCategory(null)}>
+      <FloatChip layout={layout} active={filters.category === null} onClick={() => handlers.onCategory(null)}>
         All
       </FloatChip>
-      <FloatChip active={filters.category === 'HDB'} onClick={() => handlers.onCategory('HDB')}>
+      <FloatChip layout={layout} active={filters.category === 'HDB'} onClick={() => handlers.onCategory('HDB')}>
         HDB
       </FloatChip>
-      <FloatChip active={filters.hasLots} onClick={() => handlers.onHasLots(!filters.hasLots)}>
+      <FloatChip layout={layout} active={filters.hasLots} onClick={() => handlers.onHasLots(!filters.hasLots)}>
         Has lots
       </FloatChip>
-      <FloatChip active={filters.hasEv} onClick={() => handlers.onHasEv(!filters.hasEv)}>
+      <FloatChip layout={layout} active={filters.hasEv} onClick={() => handlers.onHasEv(!filters.hasEv)}>
         EV
       </FloatChip>
-      <FloatChip active={filters.category === 'Mall'} onClick={() => handlers.onCategory('Mall')}>
+      <FloatChip layout={layout} active={filters.category === 'Mall'} onClick={() => handlers.onCategory('Mall')}>
         Malls
       </FloatChip>
     </div>

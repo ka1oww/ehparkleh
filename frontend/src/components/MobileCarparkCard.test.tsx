@@ -55,13 +55,70 @@ function renderCard(entry: ParkingEntry, selected = false) {
 }
 
 describe('MobileCarparkCard', () => {
-  it('makes the live count the hero, with distance and price on one line', () => {
+  it('makes the live count the hero, with distance and one short price on one line', () => {
     const { container } = renderCard(hdbEntry({ lots_available: 62, distance_m: 289 }))
     const tile = container.querySelector('[data-led-tile]')
     expect(tile?.textContent).toContain('062')
     expect(tile?.textContent).toContain('LIVE')
-    const meta = screen.getByText('289 m').closest('p')
-    expect(meta?.textContent).toBe('289 m · $0.60/30min')
+    // "$0.60/30min" becomes one hourly price; the dot between is drawn, and a
+    // screen reader hears a comma there instead.
+    const meta = container.querySelector('[data-card-meta]')
+    expect(meta?.textContent).toBe('289 m, $1.20/hr')
+    // Nothing on the closed card's second line is cut off.
+    expect(meta?.className).not.toMatch(/truncate/)
+    expect(meta?.className).toContain('text-[14px]')
+  })
+
+  it('keeps the full rate for the opened card', () => {
+    const base = hdbEntry() as Extract<ParkingEntry, { source: 'hdb' }>
+    const { container } = renderCard(
+      hdbEntry({ distance_m: 289, rate: { ...base.rate, summary: '$0.60 / 30 min (max $12/day)' } }),
+      true,
+    )
+    expect(container.querySelector('[data-card-meta]')?.textContent).toBe(
+      '289 m · $0.60 / 30 min (max $12/day)',
+    )
+  })
+
+  it('lights LIVE with a green dot, and only LIVE', () => {
+    const live = renderCard(hdbEntry())
+    expect(live.container.querySelector('[data-led-tag="live"] [data-led-dot]')).not.toBeNull()
+    live.unmount()
+
+    const recent = render(
+      <MobileCarparkCard
+        entry={hdbEntry()}
+        selected={false}
+        onSelect={noop}
+        isFavourite={false}
+        onToggleFavourite={noop}
+        availabilityFreshness="recent"
+      />,
+    )
+    expect(recent.container.querySelector('[data-led-tag]')?.textContent).toBe('RECENT')
+    expect(recent.container.querySelector('[data-led-dot]')).toBeNull()
+    recent.unmount()
+
+    const saved = render(
+      <MobileCarparkCard entry={hdbEntry()} selected={false} onSelect={noop} isFavourite={false} onToggleFavourite={noop} stale />,
+    )
+    expect(saved.container.querySelector('[data-led-tag]')?.textContent).toBe('SAVED')
+    expect(saved.container.querySelector('[data-led-dot]')).toBeNull()
+    saved.unmount()
+
+    const none = renderCard(hdbEntry({ lots_available: null, total_lots: null }))
+    expect(none.container.querySelector('[data-led-tag]')?.textContent).toBe('NO DATA')
+    expect(none.container.querySelector('[data-led-dot]')).toBeNull()
+  })
+
+  it('drops "of N" from the opened tile, and the extra no-count line from the closed card', () => {
+    const opened = renderCard(hdbEntry({ lots_available: 379, total_lots: 563 }), true)
+    expect(opened.container.querySelector('[data-led-tag]')?.textContent).toBe('LIVE')
+    expect(opened.container.querySelector('[data-led-tile]')?.textContent).not.toMatch(/OF/)
+    opened.unmount()
+
+    renderCard(hdbEntry({ lots_available: null, total_lots: null }))
+    expect(screen.queryByText('No live count')).not.toBeInTheDocument()
   })
 
   it('keeps Share and Waze inside the opened card', () => {

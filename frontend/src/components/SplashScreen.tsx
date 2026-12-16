@@ -1,8 +1,8 @@
-import { GantryLockup, CheckingLotsChip } from '@/components/GantryLockup'
+import { BrandLockup, CheckingLotsChip } from '@/components/BrandMark'
 
 /**
- * The opening board, per Splash.dc.html: kaya rules top and bottom, the full
- * ERP-gantry lockup, the name in Baloo 2, and the LED chip saying the app is
+ * The opening board: kaya rules top and bottom, logo A (the green P tile and
+ * the name in Baloo 2) at full size, and the LED chip saying the app is
  * already checking.
  *
  * It sits over the app rather than replacing it, so the screen underneath is
@@ -17,10 +17,7 @@ export function SplashScreen() {
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-background"
     >
       <span className="absolute inset-x-0 top-0 h-2 bg-primary" />
-      <GantryLockup size="lg" />
-      <span className="font-display text-[34px] leading-none font-extrabold text-link">
-        EhParkLeh
-      </span>
+      <BrandLockup size="lg" />
       <CheckingLotsChip />
       <span className="absolute inset-x-0 bottom-0 h-2 bg-primary" />
     </div>

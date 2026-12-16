@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { filterControl } from '@/test/filterControl'
 import type { LatLon } from './types'
 
 // The lazy map and geolocation are irrelevant to these list-state assertions.
@@ -26,12 +27,16 @@ const liveHeaders = (freshUntil: number) => ({
 // sees the whole sentence; match on normalised element text instead. The
 // eyebrow is uppercased in CSS, so its text is still sentence-case here, and it
 // names the sort in force rather than assuming "nearest".
-const spotsNearby = (n: number, order = 'nearest first') =>
+const spotsNearby = (n: number, order = 'best bet first') =>
   screen.getByText(
     (_, node) =>
       (node?.textContent ?? '').replace(/\s+/g, ' ').trim() ===
       `${n} spot${n === 1 ? '' : 's'} · ${order}`,
   )
+
+// The freshness tag under each card's count (LIVE, RECENT, SAVED, NO DATA).
+const ledTags = () =>
+  Array.from(document.querySelectorAll('[data-led-tag]')).map((el) => el.textContent)
 
 const lastMapProps = () =>
   (MapMock.mock.calls as unknown[][]).at(-1)?.[0] as { osmParking: unknown[] } | undefined
@@ -246,15 +251,16 @@ describe('App search result states', () => {
 
     render(<App />)
     await act(async () => { await Promise.resolve() })
-    expect(screen.getByText('Live')).toBeInTheDocument()
+    expect(ledTags()).toEqual(['LIVE'])
 
     await act(async () => { await vi.advanceTimersByTimeAsync(1_001) })
-    expect(screen.getByText('Recent')).toBeInTheDocument()
-    expect(screen.getByText(/Lot counts are from a recent update/i)).toBeInTheDocument()
+    expect(ledTags()).toEqual(['RECENT'])
+    // The notice lives on the count, as on the phone: no band across the rail.
+    expect(screen.queryByText(/Lot counts are from a recent update/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/refresh runs/i)).not.toBeInTheDocument()
 
     await act(async () => { await vi.advanceTimersByTimeAsync(120_000) })
-    expect(screen.getByText('Saved')).toBeInTheDocument()
+    expect(ledTags()).toEqual(['SAVED'])
   })
 
   it('labels retained live results saved when the browser goes offline', async () => {
@@ -269,10 +275,10 @@ describe('App search result states', () => {
 
     render(<App />)
     expect(await screen.findByText('Offline result')).toBeInTheDocument()
-    expect(screen.getByText('Live')).toBeInTheDocument()
+    expect(ledTags()).toEqual(['LIVE'])
 
     act(() => window.dispatchEvent(new Event('offline')))
-    expect(screen.getByText('Saved')).toBeInTheDocument()
+    expect(ledTags()).toEqual(['SAVED'])
   })
 
   it('labels previous live results saved when a later search errors', async () => {
@@ -292,12 +298,12 @@ describe('App search result states', () => {
 
     render(<App />)
     expect(await screen.findByText('Retained result')).toBeInTheDocument()
-    expect(screen.getByText('Live')).toBeInTheDocument()
+    expect(ledTags()).toEqual(['LIVE'])
 
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     expect(await screen.findByText(/Can't reach the server/i)).toBeInTheDocument()
     expect(screen.getByText('Retained result')).toBeInTheDocument()
-    expect(screen.getByText('Saved')).toBeInTheDocument()
+    expect(ledTags()).toEqual(['SAVED'])
   })
 
   it('uses causal-neutral copy for a slow primary request', async () => {
@@ -331,7 +337,7 @@ describe('App search result states', () => {
     expect(screen.queryByText(/Can't reach the server/i)).not.toBeInTheDocument()
   })
 
-  it('keeps the EPL mark decorative, so the app name is announced once', async () => {
+  it('heads the rail with logo A, kept decorative so the app name is announced once', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => okJson([])),
@@ -339,14 +345,18 @@ describe('App search result states', () => {
     const { container } = render(<App />)
     await act(async () => {})
 
-    // The header already carries the name as its <h1>; the sidebar lockup
-    // repeating it would have a screen reader say "EhParkLeh" twice on every
-    // page load, so the board is decorative.
+    // The rail's <h1> carries the name once, as text; the drawn lockup (the
+    // green P tile and the wordmark) is decorative, or a screen reader would
+    // say "EhParkLeh" twice on every page load.
     const heading = screen.getByRole('heading', { level: 1, name: 'EhParkLeh' })
-    expect(heading).toBeInTheDocument()
-    const lockup = container.querySelector('header div[class*="md:inline-flex"]')
+    const lockup = heading.querySelector('[data-brand-lockup]')
     expect(lockup).toHaveAttribute('aria-hidden', 'true')
+    expect(lockup?.textContent).toBe('EhParkLeh')
+    expect(lockup?.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 64 64')
     expect(screen.queryByRole('img', { name: /EhParkLeh/i })).not.toBeInTheDocument()
+    // The old gantry board, its E·P·L tiles and its tagline are gone.
+    expect(screen.queryByText('GOT LOT ANOT ??')).not.toBeInTheDocument()
+    expect(container.querySelector('svg[viewBox="0 0 56 26"]')).toBeNull()
   })
 
   it('announces the list count as a plain sentence, not the shouted board eyebrow', async () => {
@@ -362,7 +372,7 @@ describe('App search result states', () => {
 
     // The eyebrow is uppercased in CSS, and Chrome carries text-transform into
     // the accessibility tree, so the announced sentence has to be its own node.
-    const live = await screen.findByText(/1 spot nearby, sorted by nearest first/i)
+    const live = await screen.findByText(/1 spot nearby, sorted by best bet first/i)
     expect(live).toHaveAttribute('aria-live', 'polite')
     // ...and the decorative eyebrow must stay out of the tree, or the count is
     // announced twice.
@@ -485,7 +495,7 @@ describe('App search result states', () => {
     await act(async () => {})
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/parking/osm'))).toHaveLength(1)
 
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
     })
@@ -510,7 +520,7 @@ describe('App search result states', () => {
     render(<App />)
 
     await act(async () => {})
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
     })
@@ -526,8 +536,8 @@ describe('App search result states', () => {
     render(<App />)
 
     await act(async () => {})
-    fireEvent.click(screen.getByRole('radio', { name: '1km' }))
-    fireEvent.click(screen.getByRole('radio', { name: '500m' }))
+    fireEvent.click(filterControl('radio', '1km'))
+    fireEvent.click(filterControl('radio', '500m'))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
     })
@@ -552,9 +562,9 @@ describe('App search result states', () => {
     await act(async () => {})
     expect(screen.getByText('Initial result')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
-    fireEvent.click(screen.getByRole('button', { name: /Car wash/i }))
+    fireEvent.click(filterControl('button', /Car wash/i))
     await act(async () => {
       resolveOldFilter?.(okJson([carpark('old-result', 'Old result')]))
       await Promise.resolve()
@@ -579,7 +589,7 @@ describe('App search result states', () => {
 
     await act(async () => {})
 
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
 
     const carparkRequests = fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/carparks'))
@@ -616,7 +626,7 @@ describe('App search result states', () => {
     // The focused-search row now names the place and says when it was last
     // searched, so the accessible name carries both.
     fireEvent.mouseDown(screen.getByRole('button', { name: /^Pending place/ }))
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
     await act(async () => {
       resolveRetriedDestination?.(okJson([carpark('destination-result', 'Destination result')]))
@@ -647,7 +657,7 @@ describe('App search result states', () => {
     const searchBox = screen.getByRole('combobox', { name: /search a destination/i })
     fireEvent.change(searchBox, { target: { value: 'Geocoded place' } })
     fireEvent.submit(searchBox.closest('form')!)
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => {
       resolveGeocode?.(okJson({ lat: 1.4, lon: 103.9 }))
       await Promise.resolve()
@@ -680,7 +690,7 @@ describe('App search result states', () => {
     expect(screen.getByText('Current result')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /near me/i }))
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => {
       resolveLocation?.({ lat: 1.4, lon: 103.9 })
       await Promise.resolve()
@@ -710,9 +720,9 @@ describe('App search result states', () => {
     render(<App />)
     await act(async () => {})
 
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
-    fireEvent.click(screen.getByRole('button', { name: /Car wash/i }))
+    fireEvent.click(filterControl('button', /Car wash/i))
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
 
     await act(async () => {
@@ -756,7 +766,7 @@ describe('OSM layer under active filters', () => {
     expect(spotsNearby(3)).toBeInTheDocument()
     expect(lastMapProps()?.osmParking).toEqual([expect.objectContaining({ id: 'osm-1' })])
 
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
     })
@@ -793,7 +803,7 @@ describe('OSM layer under active filters', () => {
     expect(screen.getByText('Open lot')).toBeInTheDocument()
     expect(spotsNearby(3)).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /Car wash/i }))
+    fireEvent.click(filterControl('button', /Car wash/i))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
     })
@@ -802,7 +812,7 @@ describe('OSM layer under active filters', () => {
     expect(spotsNearby(1)).toBeInTheDocument()
     expect(lastMapProps()?.osmParking).toEqual([])
 
-    fireEvent.click(screen.getByRole('button', { name: /Car wash/i }))
+    fireEvent.click(filterControl('button', /Car wash/i))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
     })
@@ -841,7 +851,7 @@ describe('OSM layer under active filters', () => {
     expect(spotsNearby(2)).toBeInTheDocument()
     expect(lastMapProps()?.osmParking).toEqual([])
 
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
     })
@@ -911,13 +921,16 @@ describe('App filter status eyebrow', () => {
     // Nothing filtered: no eyebrow at all.
     expect(screen.queryByText(/^Showing .* only$/)).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     expect(await screen.findByText('Showing EV charging only')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /Car wash/i }))
+    fireEvent.click(filterControl('button', /Car wash/i))
     expect(await screen.findByText('Showing EV charging + car wash only')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /^Clear/ }))
+    // The rail's own Clear, on the line that names the filters (the open
+    // Filters dialog has one of its own).
+    const line = screen.getByText('Showing EV charging + car wash only').parentElement as HTMLElement
+    fireEvent.click(within(line).getByRole('button', { name: /^Clear/ }))
     await vi.waitFor(() =>
       expect(screen.queryByText(/^Showing .* only$/)).not.toBeInTheDocument(),
     )
@@ -1026,7 +1039,7 @@ describe('App last-session snapshot', () => {
       // The filter state is restored with the rows, so the board says what it
       // is instead of passing the subset off as everything nearby.
       expect(screen.getByText(/Showing EV charging only/i)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /EV charging/i })).toHaveAttribute(
+      expect(filterControl('button', /EV charging/i)).toHaveAttribute(
         'aria-pressed',
         'true',
       )
@@ -1071,7 +1084,7 @@ describe('App last-session snapshot', () => {
     // And the filter UI survives the refreshed result set.
     expect(await screen.findByText('EV carpark')).toBeInTheDocument()
     expect(screen.getByText(/Showing EV charging only/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /EV charging/i })).toHaveAttribute(
+    expect(filterControl('button', /EV charging/i)).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -1096,7 +1109,7 @@ describe('App last-session snapshot', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300)
     })
-    fireEvent.click(screen.getByRole('button', { name: /EV charging/i }))
+    fireEvent.click(filterControl('button', /EV charging/i))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300)
     })
@@ -1142,7 +1155,7 @@ describe('App last-session snapshot', () => {
     )
     expect(carparkUrl).not.toContain('has_ev')
     expect(screen.queryByText(/^Showing .* only$/)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /EV charging/i })).toHaveAttribute(
+    expect(filterControl('button', /EV charging/i)).toHaveAttribute(
       'aria-pressed',
       'false',
     )
@@ -1164,7 +1177,7 @@ describe('App last-session snapshot', () => {
       // behaviour: unfiltered defaults, no crash.
       expect(await screen.findByText('EV carpark')).toBeInTheDocument()
       expect(screen.queryByText(/^Showing .* only$/)).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /EV charging/i })).toHaveAttribute(
+      expect(filterControl('button', /EV charging/i)).toHaveAttribute(
         'aria-pressed',
         'false',
       )
@@ -1231,8 +1244,10 @@ describe('App saved carparks', () => {
     const { unmount } = render(<App />)
     await screen.findByText('Blk 678A CCK Crescent')
 
+    // The star waits in the opened card.
+    fireEvent.click(screen.getByRole('button', { name: /open blk 678a cck crescent/i }))
     fireEvent.click(screen.getByRole('button', { name: /save carpark/i }))
-    fireEvent.click(screen.getByRole('button', { name: /^saved ones/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^saved · 1$/i }))
 
     expect(screen.getByText('Blk 678A CCK Crescent')).toBeInTheDocument()
     expect(screen.getByText('062')).toBeInTheDocument()
@@ -1245,7 +1260,7 @@ describe('App saved carparks', () => {
 
     unmount()
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /^saved ones/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^saved · 1$/i }))
     expect(await screen.findByText('Blk 678A CCK Crescent')).toBeInTheDocument()
   })
 
@@ -1254,7 +1269,7 @@ describe('App saved carparks', () => {
     render(<App />)
     await screen.findByText(/No public carpark here leh/i)
 
-    fireEvent.click(screen.getByRole('button', { name: /^saved ones/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^saved$/i }))
     expect(screen.getByText('Nothing saved yet')).toBeInTheDocument()
     // The hint names the exact gesture, in the captain's words.
     expect(screen.getByText('Tap the star on the carpark to save it.')).toBeInTheDocument()
@@ -1264,7 +1279,7 @@ describe('App saved carparks', () => {
 })
 
 describe('App desktop rail', () => {
-  it('closes the rail with the nearest carpark that actually has a lot', async () => {
+  const results = () =>
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) =>
@@ -1279,36 +1294,75 @@ describe('App desktop rail', () => {
           : okJson([]),
       ),
     )
-    render(<App />)
+
+  it('floats the rail over a full-width map, with one search pill holding Near me and Filters', async () => {
+    results()
+    const { container } = render(<App />)
     await screen.findByText('Lot One MSCP')
 
-    // The nearest carpark is full, so the bar names the nearest one that is not.
-    const bar = screen.getByRole('button', { name: /Nearest with lots/i })
-    expect(bar).toHaveTextContent('Blk 611A CCK Street 62')
-    expect(bar).toHaveTextContent('610 m')
+    const rail = container.querySelector('[data-rail]') as HTMLElement
+    expect(rail.className).toContain('glass-rail')
+    expect(rail.className).toMatch(/(^|\s)absolute(\s|$)/)
+    // The map is not squeezed beside the rail: it fills the window under it.
+    const map = screen.getByRole('region', { name: 'Map of nearby carparks' })
+    expect(map.className).toMatch(/inset-0/)
+
+    // One pill: the field, Near me and Filters all inside it.
+    const pill = screen.getByRole('combobox', { name: /search a destination/i }).closest('.glass-pill') as HTMLElement
+    expect(pill).not.toBeNull()
+    expect(within(pill).getByRole('button', { name: 'Near me' })).toBeInTheDocument()
+    expect(within(pill).getByRole('button', { name: /^filters/i })).toBeInTheDocument()
+
+    // The legend starts past the rail instead of hiding under it.
+    expect((container.querySelector('[data-map-legend]') as HTMLElement).style.left).toBe('432px')
   })
 
-  it('says so plainly when nothing nearby is reporting a free lot', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: RequestInfo | URL) =>
-        String(input).includes('/api/carparks')
-          ? okJson([{ ...carpark('cp-full', 'Lot One MSCP'), lots_available: 0 }], liveHeaders(Date.now() + 60_000))
-          : okJson([]),
-      ),
-    )
+  it('wraps its one chip row instead of scrolling it sideways', async () => {
+    results()
     render(<App />)
     await screen.findByText('Lot One MSCP')
 
-    expect(
-      screen.getByText('No carpark here is reporting a free lot right now.'),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Nearest with lots/i })).not.toBeInTheDocument()
+    const chips = screen.getByRole('group', { name: 'Quick filters' })
+    expect(chips.className).toMatch(/flex-wrap/)
+    expect(chips.className).not.toMatch(/overflow-x-auto/)
+    expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'All',
+      'HDB',
+      'Has lots',
+      'EV',
+      'Malls',
+    ])
+  })
+
+  it('lists the phone cards, best bet first, with the old tabs, bands and bar gone', async () => {
+    results()
+    const { container } = render(<App />)
+    await screen.findByText('Lot One MSCP')
+
+    expect(spotsNearby(2)).toBeInTheDocument()
+    expect(container.querySelectorAll('[data-led-tile]')).toHaveLength(2)
+    expect(ledTags()).toEqual(['LIVE', 'LIVE'])
+    // Saved is a pill in the header now, not a Nearby/Saved tab pair.
+    expect(screen.queryByRole('button', { name: /^nearby$/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^saved$/i })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('button', { name: /nearest with lots/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/reporting a free lot/i)).not.toBeInTheDocument()
+  })
+
+  it('keeps Install the app and Buy me a coffee in the rail footer', async () => {
+    results()
+    render(<App />)
+    await screen.findByText('Lot One MSCP')
+
+    const coffee = screen.getByRole('link', { name: /buy me a coffee/i })
+    expect(coffee.closest('footer')).not.toBeNull()
+    expect(coffee.closest('header')).toBeNull()
   })
 })
 
 describe('App mobile header', () => {
-  it('gives the mobile bar the wordmark alone, and keeps the full lockup for the sidebar', async () => {
+  it('gives the phone signboard the wordmark alone', async () => {
+    stubPhone()
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) =>
@@ -1317,31 +1371,19 @@ describe('App mobile header', () => {
     )
     const { container } = render(<App />)
     await screen.findByText('Carpark 1')
-    // The splash wears a lockup of its own, so let it come down before
-    // counting what the header itself carries.
     await vi.waitFor(() =>
       expect(screen.queryByText('checking lots…')).not.toBeInTheDocument(),
     )
 
-    // Mobile shows the name as real display type, and hands the job to the
-    // sidebar lockup from md up.
+    fireEvent.click(screen.getByRole('button', { name: /^search again/i }))
+
+    // The phone shows the name as real display type, and nothing else rides
+    // in the bar beside it: no logo tile, no tagline.
     const heading = screen.getByRole('heading', { level: 1, name: 'EhParkLeh' })
     expect(heading.className).toMatch(/font-display/)
-    expect(heading.className).toMatch(/md:sr-only/)
-
-    // Nothing else rides in the mobile bar beside it: no EPL tile...
-    const marks = Array.from(container.querySelectorAll('header svg')).filter(
-      (svg) => svg.getAttribute('viewBox') === '0 0 56 26',
-    )
-    expect(marks).toHaveLength(0)
-
-    // ...and no tagline, which now exists in exactly one place: the
-    // desktop-only lockup.
-    const taglines = screen.getAllByText('GOT LOT ANOT ??')
-    expect(taglines).toHaveLength(1)
-    const lockup = taglines[0].closest('div[class*="md:inline-flex"]')
-    expect(lockup).not.toBeNull()
-    expect(lockup?.className).toMatch(/(^|\s)hidden(\s|$)/)
+    expect(heading.closest('div')?.querySelector('svg')).toBeNull()
+    expect(container.querySelector('[data-brand-lockup]')).toBeNull()
+    expect(screen.queryByText('GOT LOT ANOT ??')).not.toBeInTheDocument()
   })
 })
 
@@ -1415,7 +1457,7 @@ describe('App on a phone', () => {
     })
   })
 
-  it('keeps nearest first on desktop, where best bet is not offered', async () => {
+  it('sorts best bet first on desktop too, with all four orders on offer', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) =>
@@ -1427,11 +1469,22 @@ describe('App on a phone', () => {
     render(<App />)
     await screen.findByText('Full block')
 
+    expect(spotsNearby(2, 'best bet first')).toBeInTheDocument()
+    const sortBox = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort' })
+    expect(Array.from(sortBox.options).map((o) => o.value)).toEqual([
+      'best',
+      'distance',
+      'availability',
+      'price',
+    ])
+    // Best bet puts the block with lots ahead of the nearer full one.
+    const order = Array.from(document.querySelectorAll('[data-entry-id]')).map(
+      (el) => (el as HTMLElement).dataset.entryId,
+    )
+    expect(order).toEqual(['near', 'full'])
+
+    fireEvent.change(sortBox, { target: { value: 'distance' } })
     expect(spotsNearby(2, 'nearest first')).toBeInTheDocument()
-    const options = Array.from(
-      screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort' }).options,
-    ).map((o) => o.value)
-    expect(options).toEqual(['distance', 'availability', 'price'])
   })
 
   it('shows the live count as the hero and no forecast line when the API sends none', async () => {

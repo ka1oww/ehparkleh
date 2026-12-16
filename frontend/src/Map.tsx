@@ -243,6 +243,12 @@ interface MapProps {
    */
   fitPaddingTop?: number
   /**
+   * Desktop layout only: px of the map's left edge covered by the floating
+   * glass rail, kept clear when framing results and when a popup pans into
+   * view. Read once, when the map is created, like the rail it measures.
+   */
+  fitPaddingLeft?: number
+  /**
    * Phone layout only: the map's box changes size as the results sheet moves,
    * so follow it. Desktop resizes only with the window, which Leaflet handles.
    */
@@ -335,6 +341,7 @@ function Map({
   visible,
   availabilityFreshness = 'fresh',
   fitPaddingTop,
+  fitPaddingLeft = 0,
   observeResize = false,
   compactCredits = false,
 }: MapProps) {
@@ -445,6 +452,10 @@ function Map({
     cluster.clearLayers()
 
     const markers: L.Marker[] = []
+    // A popup that opens under the desktop rail pans out from behind it.
+    const popupOptions: L.PopupOptions = {
+      autoPanPaddingTopLeft: [fitPaddingLeft + 16, 16],
+    }
     // Plain record, not a Map: this component is itself named `Map`, which would
     // shadow the built-in `Map` constructor here.
     const meta: Record<string, MarkerMeta> = {}
@@ -472,7 +483,7 @@ function Map({
         icon: carparkIcon(a.state, a.available, cp.id === sel),
         title,
       })
-        .bindPopup(popupFor(ranks[cp.id] ?? i + 1))
+        .bindPopup(popupFor(ranks[cp.id] ?? i + 1), popupOptions)
         .on('click', () => onSelect(cp.id === selectedRef.current ? null : cp.id))
       markers.push(m)
       meta[cp.id] = {
@@ -487,7 +498,7 @@ function Map({
 
     osmParking.forEach((cp) => {
       const m = L.marker([cp.lat, cp.lon], { icon: pIcon, title: cp.name })
-        .bindPopup(osmPopupHtml(cp.name, cp.distance_m, cp.lat, cp.lon))
+        .bindPopup(osmPopupHtml(cp.name, cp.distance_m, cp.lat, cp.lon), popupOptions)
         .on('click', () => onSelect(cp.id === selectedRef.current ? null : cp.id))
       markers.push(m)
       meta[cp.id] = { marker: m, kind: 'osm' }
@@ -529,9 +540,12 @@ function Map({
       ]
       map.fitBounds(
         L.latLngBounds(pts),
-        fitPaddingTop === undefined
+        fitPaddingTop === undefined && fitPaddingLeft === 0
           ? { padding: [40, 40] }
-          : { paddingTopLeft: [40, 40 + fitPaddingTop], paddingBottomRight: [40, 40] },
+          : {
+              paddingTopLeft: [40 + fitPaddingLeft, 40 + (fitPaddingTop ?? 0)],
+              paddingBottomRight: [40, 40],
+            },
       )
     } else {
       // A changed result set with no primary results: still follow the
