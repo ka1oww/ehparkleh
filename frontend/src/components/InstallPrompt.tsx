@@ -1,18 +1,37 @@
+import { useEffect } from 'react'
 import { Download, Share, X } from 'lucide-react'
-import { useInstallPrompt } from '@/useInstallPrompt'
+import { cn } from '@/lib/utils'
+import { markInstallPromptShown, useInstallPrompt } from '@/useInstallPrompt'
 
 // A slim, dismissible banner nudging install. Renders the real Install button
 // on Chrome/Android and a manual "Add to Home Screen" hint on iOS Safari.
 // Shows nothing once installed, dismissed, or where install isn't possible.
-export function InstallPrompt() {
+//
+// On a phone it is a one-time prompt: pass `once` with whether it was shown on
+// an earlier visit (read once per page load), and it appears on one visit only,
+// then never again, dismissed or not.
+export function InstallPrompt({
+  once = false,
+  shownBefore = false,
+  className,
+}: {
+  once?: boolean
+  shownBefore?: boolean
+  className?: string
+}) {
   const { installed, dismissed, canPromptInstall, showIOSHint, promptInstall, dismiss } =
     useInstallPrompt()
+  const visible =
+    !installed && !dismissed && (canPromptInstall || showIOSHint) && !(once && shownBefore)
 
-  if (installed || dismissed) return null
-  if (!canPromptInstall && !showIOSHint) return null
+  useEffect(() => {
+    if (once && visible) markInstallPromptShown()
+  }, [once, visible])
+
+  if (!visible) return null
 
   return (
-    <div className="shrink-0 border-b border-hairline bg-panel px-4 py-2">
+    <div className={cn('shrink-0 border-b border-hairline bg-panel px-4 py-2', className)}>
       <div className="mx-auto flex w-full max-w-screen-2xl items-center gap-2 text-sm">
         {canPromptInstall ? (
           <>

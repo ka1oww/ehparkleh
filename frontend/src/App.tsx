@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react'
-import { List, Map as MapIcon, Coffee, AlertCircle, ArrowRight, WifiOff, Loader2, Star } from 'lucide-react'
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react'
+import { ChevronDown, Coffee, AlertCircle, ArrowRight, ArrowLeft, WifiOff, Loader2, Star, X } from 'lucide-react'
 import { getCurrentPosition } from './geo'
 import { cn } from '@/lib/utils'
 import { SearchBar } from '@/components/SearchBar'
@@ -8,14 +8,21 @@ import { MAX_RADIUS } from '@/components/RadiusSelect'
 import { GantryLockup } from '@/components/GantryLockup'
 import { SplashScreen } from '@/components/SplashScreen'
 import { CarparkCard } from '@/components/CarparkCard'
+import { MobileCarparkCard } from '@/components/MobileCarparkCard'
+import { ResultsSheet } from '@/components/ResultsSheet'
+import { sheetHeights, type SheetSnap } from './sheet'
+import { FiltersButton, FiltersDialog, MobileFilterChips } from '@/components/MobileFilters'
+import { hiddenFilterCount, type FilterHandlers } from './filterState'
 import { SavedList, type LiveCount } from '@/components/SavedList'
 import { StaleNotice, StaleFootnote } from '@/components/StaleNotice'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSavedCarparks, type SavedCarparkInput } from './useSavedCarparks'
 import { useRecentSearches } from './useRecentSearches'
 import { InstallPrompt } from '@/components/InstallPrompt'
+import { readInstallPromptShown } from './useInstallPrompt'
 import { activeFilterLabel } from './filterLabel'
 import { priceValue } from './pricing'
+import { compareBestBet } from './bestBet'
 import {
   liveFeedFreshness,
   nextLiveFeedFreshnessTransition,
@@ -106,13 +113,16 @@ function metresBetween(aLat: number, aLon: number, bLat: number, bLon: number): 
   return 2 * R * Math.asin(Math.sqrt(x))
 }
 
-type SortKey = 'distance' | 'availability' | 'price'
+// 'best' (best bet first) is the phone's default order and is offered only
+// there; desktop keeps nearest first.
+type SortKey = 'best' | 'distance' | 'availability' | 'price'
 type View = 'list' | 'map' | 'saved'
 
 // What the list eyebrow says the order is. The artboard writes "NEAREST
 // FIRST"; the app can sort three ways, so the eyebrow has to tell the truth
 // about which one is in force.
 const SORT_EYEBROW: Record<SortKey, string> = {
+  best: 'best bet first',
   distance: 'nearest first',
   availability: 'most lots first',
   price: 'cheapest first',
@@ -148,6 +158,8 @@ type RestorableSnapshot = {
   center?: LatLon
   ts?: number
   filters?: Partial<SearchFilters>
+  /** What the phone's search pill called this place. */
+  label?: string
 } | null
 
 // Read the last-session snapshot, but only when this open will actually use
@@ -318,7 +330,25 @@ export default function App() {
   const [searched, setSearched] = useState(false)
   const [booting, setBooting] = useState(true)
   const [selected, setSelected] = useState<string | null>(null)
-  const [sort, setSort] = useState<SortKey>('distance')
+  // The order someone picked, if they picked one. Unpicked, a phone sorts best
+  // bet first and desktop nearest first; best bet is a phone-only choice.
+  const [sortChoice, setSortChoice] = useState<SortKey | null>(null)
+  const sort: SortKey = isMobile
+    ? (sortChoice ?? 'best')
+    : sortChoice === null || sortChoice === 'best'
+      ? 'distance'
+      : sortChoice
+  // What the phone's search pill calls the place on screen ("Bishan").
+  const [placeLabel, setPlaceLabel] = useState<string | null>(null)
+  const pendingLabelRef = useRef<string | null>(null)
+  // Phone layout: where the results sheet rests, and the two panels that open
+  // over the map.
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>('half')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  // Read once per page load, so the one-time install prompt stays up for the
+  // whole visit it first appears on.
+  const [installShownBefore] = useState(readInstallPromptShown)
   const { saved, isSaved, toggle: toggleSaved, remove: unsave, sync: syncSaved } = useSavedCarparks()
   const { recents, add: addRecent, clear: clearRecents } = useRecentSearches()
   const [online, setOnline] = useState(() => navigator.onLine)
@@ -398,12 +428,21 @@ export default function App() {
     async (
       lat: number,
       lon: number,
-      opts?: { includeOsm?: boolean; newLocation?: boolean; preserveResults?: boolean },
+      opts?: {
+        includeOsm?: boolean
+        newLocation?: boolean
+        preserveResults?: boolean
+        /** What the place is called, for the phone's search pill. */
+        label?: string
+      },
     ) => {
       const filters = searchFiltersRef.current
       const includeOsm = opts?.includeOsm ?? true
       const newLocation = opts?.newLocation ?? true
       const preserveResults = opts?.preserveResults ?? false
+      // A label rides with the destination it names, through any debounced
+      // refetch that carries the same destination, until it publishes.
+      if (newLocation && opts?.label !== undefined) pendingLabelRef.current = opts.label
       searchCenterRef.current = { lat, lon }
       if (newLocation) destinationSeqRef.current += 1
       // A new-location search cancels any pending filter/radius refetch, so a
@@ -473,8 +512,10 @@ export default function App() {
         }
         setCenter({ lat, lon })
         setSearched(true)
+        const publishLabel = pendingLabelRef.current
         if (newLocation) {
           setSelected(null)
+          setPlaceLabel(publishLabel)
           pendingNewLocationRef.current = false
           try {
             localStorage.setItem(
@@ -484,6 +525,7 @@ export default function App() {
                 osmParking: [],
                 center: { lat, lon },
                 ts: Date.now(),
+                label: publishLabel ?? undefined,
                 // Record which search produced these rows, so a later restore
                 // can present them as the filtered subset they are.
                 filters: {
@@ -533,6 +575,7 @@ export default function App() {
                     osmParking: osmResult.data,
                     center: { lat, lon },
                     ts: Date.now(),
+                    label: publishLabel ?? undefined,
                     filters: {
                       radius: filters.radius,
                       category: filters.category,
@@ -624,7 +667,7 @@ export default function App() {
       const qlat = parseFloat(sp.get('lat') ?? '')
       const qlon = parseFloat(sp.get('lon') ?? '')
       if (Number.isFinite(qlat) && Number.isFinite(qlon)) {
-        runSearch(qlat, qlon)
+        runSearch(qlat, qlon, { label: 'Shared location' })
         return
       }
       const snap = initialSnapshot
@@ -636,8 +679,11 @@ export default function App() {
         setDataAsOf(typeof snap.ts === 'number' ? snap.ts : null)
         setCenter(snap.center)
         setSearched(true)
+        const label = typeof snap.label === 'string' && snap.label ? snap.label : 'Last search'
+        setPlaceLabel(label)
+        pendingLabelRef.current = label
         if (navigator.onLine) {
-          runSearch(snap.center.lat, snap.center.lon, { preserveResults: true })
+          runSearch(snap.center.lat, snap.center.lon, { preserveResults: true, label })
         }
         return
       }
@@ -692,6 +738,7 @@ export default function App() {
     // destination cancels this one).
     invalidateCurrentSearch()
     const destinationSeq = beginDestinationChange()
+    setSearchOpen(false)
     setLoading(true)
     // The superseded runSearch's own reset is behind a request-version guard,
     // so clear the preserve-results flag here or the loading board keeps
@@ -714,7 +761,7 @@ export default function App() {
       }
       const { lat, lon }: GeocodeResult = await res.json()
       if (destinationSeq !== destinationSeqRef.current) return
-      await runSearch(lat, lon)
+      await runSearch(lat, lon, { label: query.trim() })
       addRecent(query, lat, lon)
     } catch {
       if (destinationSeq !== destinationSeqRef.current) return
@@ -724,8 +771,15 @@ export default function App() {
   }
 
   function handlePickSuggestion(s: Suggestion) {
-    runSearch(s.lat, s.lon)
+    setSearchOpen(false)
+    runSearch(s.lat, s.lon, { label: s.address })
     addRecent(s.address, s.lat, s.lon)
+  }
+
+  function handlePickRecent(r: { query: string; lat: number; lon: number }) {
+    setSearchOpen(false)
+    runSearch(r.lat, r.lon, { label: r.query })
+    addRecent(r.query, r.lat, r.lon)
   }
 
   function handleNearMe() {
@@ -736,6 +790,7 @@ export default function App() {
     // running (and owed a spinner) by the time this claim settles.
     invalidateCurrentSearch()
     const destinationSeq = beginDestinationChange()
+    setSearchOpen(false)
     setError('')
     getCurrentPosition()
       .then((loc) => {
@@ -749,7 +804,7 @@ export default function App() {
           settleDestinationClaim()
           return
         }
-        return runSearch(loc.lat, loc.lon)
+        return runSearch(loc.lat, loc.lon, { label: 'Near me' })
       })
       .catch((err: unknown) => {
         if (destinationSeq !== destinationSeqRef.current) return
@@ -764,9 +819,25 @@ export default function App() {
   }
 
   // Stable handler passed to memoised CarparkCard / Map: toggles the selected id.
-  const handleSelectEntry = useCallback((id: string) => {
-    setSelected((prev) => (prev === id ? null : id))
-    setView('map')
+  // On a phone the map is already behind the sheet, so opening a card (from
+  // the nearby list or the saved one) brings the sheet to half-way, with the
+  // map and the pin above it, and stays on the list it was opened from.
+  const handleSelectEntry = useCallback(
+    (id: string) => {
+      setSelected((prev) => (prev === id ? null : id))
+      if (isMobile) setSheetSnap('half')
+      else setView('map')
+    },
+    [isMobile],
+  )
+  // A pin tapped on the phone's map opens its card; a sheet pulled all the way
+  // down comes up far enough to show it.
+  const handleMapSelect = useCallback((id: string | null) => {
+    setSelected(id)
+    if (id) {
+      setView('list')
+      setSheetSnap((s) => (s === 'peek' ? 'half' : s))
+    }
   }, [])
 
   const anyFilterActive = category !== null || freeSunPh || hasLots || hasEv || hasCarwash
@@ -856,6 +927,7 @@ export default function App() {
   const sortedParking = useMemo(
     () =>
       [...allParking].sort((a, b) => {
+        if (sort === 'best') return compareBestBet(a, b)
         if (sort === 'availability') return availValue(b) - availValue(a)
         if (sort === 'price') return priceValue(a) - priceValue(b)
         return a.distance_m - b.distance_m
@@ -922,6 +994,507 @@ export default function App() {
 
   const showingSaved = view === 'saved'
   const listHidden = view === 'map'
+  // A phone with a place on screen gets the map-first layout: the map, a search
+  // pill and filter chips over it, and the results in a sheet. Before the first
+  // search, and on every width from md up, the layout is the column below.
+  const mobileResults = isMobile && center !== null
+
+  const filterState = { category, freeSunPh, hasLots, hasEv, hasCarwash, radius }
+  const filterHandlers: FilterHandlers = useMemo(
+    () => ({
+      onCategory: handleCategory,
+      onFreeSunPh: handleFreeSunPh,
+      onHasLots: handleHasLots,
+      onHasEv: handleHasEv,
+      onHasCarwash: handleHasCarwash,
+      onRadius: handleRadius,
+    }),
+    [handleCategory, handleFreeSunPh, handleHasLots, handleHasEv, handleHasCarwash, handleRadius],
+  )
+  const closeFilters = useCallback(() => setFiltersOpen(false), [])
+
+  // Measure the phone shell: the sheet's resting heights come from its height,
+  // and the search pill and chips decide how far up it may go and what the map
+  // keeps clear when it frames results.
+  const shellRef = useRef<HTMLDivElement>(null)
+  const pillRef = useRef<HTMLDivElement>(null)
+  const topControlsRef = useRef<HTMLDivElement>(null)
+  const sheetScrollRef = useRef<HTMLDivElement>(null)
+  const [shellBox, setShellBox] = useState({ height: 0, pillBottom: 64, controlsBottom: 120 })
+  useLayoutEffect(() => {
+    const shell = shellRef.current
+    if (!mobileResults || !shell) return
+    const measure = () => {
+      const top = shell.getBoundingClientRect().top
+      const pill = pillRef.current?.getBoundingClientRect()
+      const controls = topControlsRef.current?.getBoundingClientRect()
+      setShellBox({
+        height: shell.clientHeight,
+        pillBottom: pill && pill.height > 0 ? pill.bottom - top : 64,
+        controlsBottom: controls && controls.height > 0 ? controls.bottom - top : 120,
+      })
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(shell)
+    return () => ro.disconnect()
+  }, [mobileResults])
+  const heights = useMemo(
+    () => sheetHeights(shellBox.height || window.innerHeight, shellBox.pillBottom + 8),
+    [shellBox],
+  )
+
+  // Bring an opened card to the top of the sheet, whichever way it was opened.
+  // Only the sheet's own list scrolls: scrollIntoView would also scroll the
+  // page, and the crawlable landing copy sits below the app.
+  useEffect(() => {
+    const list = sheetScrollRef.current
+    if (!mobileResults || !selected || !list) return
+    const card = Array.from(list.querySelectorAll<HTMLElement>('[data-entry-id]')).find(
+      (el) => el.dataset.entryId === selected,
+    )
+    if (!card) return
+    const top = list.scrollTop + card.getBoundingClientRect().top - list.getBoundingClientRect().top - 4
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    list.scrollTo?.({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
+  }, [mobileResults, selected])
+
+  // The kaya signboard's contents: the name, the coffee link and the search.
+  // On a phone with results it also opens over the map as "search again".
+  const renderHeaderContent = (onClose?: () => void) => (
+    <div className="mx-auto w-full max-w-screen-2xl px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+      <div className="flex items-center justify-between gap-3 pb-3">
+        <div className="flex items-center gap-2.5">
+          {/* Mobile carries the name and nothing else: no tile, no
+              tagline, no second line under it. From md the sidebar's
+              full lockup (tiles plus dot-matrix tagline) says all of
+              that instead, so the wordmark steps back to a
+              screen-reader-only heading rather than repeating the
+              board beside it. */}
+          <GantryLockup size="sm" className="hidden md:inline-flex" />
+          <h1 className="font-display text-xl font-extrabold tracking-tight md:sr-only">
+            EhParkLeh
+          </h1>
+        </div>
+        <div className="flex items-center gap-1">
+          <a
+            href="https://buymeacoffee.com/zhehang"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-brand-bar-foreground/25 bg-brand-bar-foreground/10 px-3 py-1.5 text-xs font-bold text-brand-bar-foreground transition-colors hover:bg-brand-bar-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel"
+          >
+            <Coffee className="size-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline md:hidden lg:inline">Buy me a coffee</span>
+            <span className="sm:hidden md:inline lg:hidden">Coffee</span>
+          </a>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Back to results"
+              className="inline-flex size-11 items-center justify-center rounded-full text-brand-bar-foreground transition-colors hover:bg-brand-bar-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <SearchBar
+        apiBase={API_BASE}
+        loading={loading}
+        onSubmit={handleSubmit}
+        onPickSuggestion={handlePickSuggestion}
+        onNearMe={handleNearMe}
+        recents={recents}
+        onPickRecent={handlePickRecent}
+        onClearRecents={clearRecents}
+        autoFocus={onClose !== undefined}
+      />
+    </div>
+  )
+
+  // What is nearby: the loading board, the offline board, the empty states and
+  // the cards. Shared by the desktop rail and the phone's sheet.
+  const renderNearbyBody = (mobile: boolean) => (
+    <>
+      {loading && (
+        <>
+          <p
+            className="text-[11px] font-extrabold tracking-[0.1em] text-eyebrow uppercase"
+            role="status"
+            aria-live="polite"
+          >
+            {slowLoad
+              ? 'Live parking data is taking longer than usual…'
+              : preserveResultsWhileLoading
+                ? 'Refreshing saved spots…'
+                : 'Finding spots…'}
+          </p>
+          {!preserveResultsWhileLoading &&
+            [0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-28 w-full rounded-lg" />
+            ))}
+        </>
+      )}
+
+      {/* The offline board, per Offline.dc.html: it owns the moment
+          where an app is most tempted to pass an old count off as a
+          live one. */}
+      {showingStaleCounts && (
+        <StaleNotice
+          lastSeenAt={dataAsOf}
+          onRetry={retryLastSearch}
+          retrying={loading}
+        />
+      )}
+
+      {!mobile && (!loading || preserveResultsWhileLoading) && totalNearby > 0 && (
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          {/* Chrome carries `text-transform` into the accessibility tree,
+              so the board eyebrow would be announced shouted, with its
+              plural split across two text nodes. The live region carries
+              a plain sentence instead and the eyebrow is decoration. */}
+          <p className="sr-only" aria-live="polite">
+            {totalNearby} {totalNearby === 1 ? 'spot' : 'spots'} nearby, sorted by{' '}
+            {SORT_EYEBROW[sort]}
+          </p>
+          <p
+            aria-hidden="true"
+            className="text-[11px] font-extrabold tracking-[0.1em] text-eyebrow uppercase"
+          >
+            <span className="font-data tabular-nums">{totalNearby}</span>{' '}
+            spot{totalNearby === 1 ? '' : 's'} · {SORT_EYEBROW[sort]}
+          </p>
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+            Sort
+            <select
+              value={sort}
+              onChange={(e) => setSortChoice(e.target.value as SortKey)}
+              className="min-h-11 rounded-md border-[1.5px] border-hairline bg-card px-2 py-1.5 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="distance">Distance</option>
+              <option value="availability">Availability</option>
+              <option value="price">Price</option>
+            </select>
+          </label>
+        </div>
+      )}
+
+      {/* Never searched yet: the welcome prompt. */}
+      {!loading && !searched && totalNearby === 0 && !error && (
+        <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
+          <SignTile />
+          <p className="font-display text-xl font-extrabold text-ink">
+            Where to, boss?
+          </p>
+          <p className="max-w-[290px] text-sm leading-relaxed text-slate-body">
+            Search a place or tap Near me to see live carpark availability around you.
+          </p>
+        </div>
+      )}
+
+      {/* Searched, but nothing matched: a neutral empty state, not an error. */}
+      {!loading && searched && totalNearby === 0 && !error && (
+        <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
+          <SignTile />
+          <p className="font-display text-xl font-extrabold text-ink">
+            No public carpark here leh
+          </p>
+          {/* The restricted-land explanation is written as a condition,
+              not an assertion: army camps, bases and prisons are filtered
+              server-side and the app is not told that it happened, so
+              "this area is restricted" is something we cannot honestly
+              claim from here. */}
+          <p className="max-w-[290px] text-sm leading-relaxed text-slate-body">
+            Nothing public within {fmtRadius(radius)}. If this is an army camp, a base or a
+            prison, that is on purpose — we leave out parking you cannot drive into.
+            {anyFilterActive ? ' Otherwise, clear your filters or search wider.' : ' Otherwise, try searching wider.'}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+            {radius < MAX_RADIUS && (
+              <button
+                type="button"
+                onClick={() => handleRadius(MAX_RADIUS)}
+                className="inline-flex min-h-[50px] items-center gap-2 rounded-lg bg-primary px-5 font-display text-base font-extrabold text-primary-foreground transition-colors hover:bg-kaya-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Show nearest
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </button>
+            )}
+            {anyFilterActive && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex min-h-[50px] items-center rounded-lg border-2 border-primary px-5 font-display text-base font-extrabold text-link transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {(!loading || preserveResultsWhileLoading) &&
+        sortedParking.map((entry, i) =>
+          mobile ? (
+            <MobileCarparkCard
+              key={entry.id}
+              entry={entry}
+              selected={selected === entry.id}
+              onSelect={handleSelectEntry}
+              isFavourite={isSaved(entry.id)}
+              onToggleFavourite={handleToggleSaved}
+              availabilityFreshness={feedFreshness.availability}
+              evFreshness={feedFreshness.ev}
+              stale={showingStaleCounts}
+            />
+          ) : (
+            <CarparkCard
+              key={entry.id}
+              entry={entry}
+              rank={i + 1}
+              selected={selected === entry.id}
+              onSelect={handleSelectEntry}
+              isFavourite={isSaved(entry.id)}
+              onToggleFavourite={handleToggleSaved}
+              availabilityFreshness={feedFreshness.availability}
+              evFreshness={feedFreshness.ev}
+              stale={showingStaleCounts}
+            />
+          ),
+        )}
+
+      {showingStaleCounts && <StaleFootnote />}
+    </>
+  )
+
+  if (mobileResults) {
+    const showingNearbyCount = (!loading || preserveResultsWhileLoading) && totalNearby > 0
+    return (
+      <>
+        {booting && <SplashScreen />}
+        <div ref={shellRef} className="mobile-shell relative overflow-hidden bg-background">
+          {/* The results screen has no visible title bar any more: the pill
+              is the header. The name stays for screen readers. */}
+          {!searchOpen && <h1 className="sr-only">EhParkLeh</h1>}
+
+          {/* The map fills what the sheet leaves, so framing, the pins and the
+              map credits all stay in the part a driver can see. With the list
+              pulled all the way up the map is covered anyway, so it keeps its
+              half-way size rather than shrinking to a strip under the pill. */}
+          <section
+            aria-label="Map of nearby carparks"
+            className="mobile-map absolute inset-x-0 top-0"
+            style={{ bottom: Math.max(0, heights[sheetSnap === 'full' ? 'half' : sheetSnap] - 20) }}
+          >
+            <Suspense fallback={<MapFallback />}>
+              <Map
+                center={center}
+                carparks={carparks}
+                osmParking={visibleOsm}
+                ranks={mapRanks}
+                selected={selected}
+                onSelect={handleMapSelect}
+                userLocation={userLocation}
+                visible
+                availabilityFreshness={feedFreshness.availability}
+                fitPaddingTop={shellBox.controlsBottom}
+                observeResize
+              />
+            </Suspense>
+          </section>
+
+          {/* Floating over the map: the search pill, then the chip row. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <div ref={topControlsRef} className="flex flex-col gap-2">
+              <div
+                ref={pillRef}
+                className="pointer-events-auto mx-3.5 flex h-[52px] items-center gap-1 rounded-full bg-card pr-1.5 shadow-[0_2px_10px_rgba(0,0,0,0.18)]"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  aria-label={`Search again. Showing ${placeLabel ?? 'this area'}, within ${fmtRadius(radius)}`}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-full pl-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ArrowLeft className="size-[18px] shrink-0 text-ink" aria-hidden="true" />
+                  <span className="min-w-0 truncate text-[17px] font-bold text-ink">
+                    {placeLabel ?? 'This area'}{' '}
+                    <span className="text-sm font-semibold text-slate-body">
+                      · <span className="font-data tabular-nums">{fmtRadius(radius)}</span>
+                    </span>
+                  </span>
+                </button>
+                <FiltersButton
+                  count={hiddenFilterCount(filterState)}
+                  onClick={() => setFiltersOpen(true)}
+                />
+              </div>
+              <MobileFilterChips filters={filterState} handlers={filterHandlers} />
+            </div>
+
+            {(!online && !showingStaleCounts) || error ? (
+              <div className="pointer-events-auto mx-3.5 flex flex-col gap-1.5">
+                {!online && !showingStaleCounts && (
+                  <div
+                    className="flex items-center gap-2 rounded-xl bg-card px-3 py-2 text-[13px] font-semibold text-panel-ink shadow-sm"
+                    role="status"
+                  >
+                    <WifiOff className="size-4 shrink-0" aria-hidden="true" />
+                    You're offline: showing your last results.
+                  </div>
+                )}
+                {error && (
+                  <div
+                    className="flex items-center gap-2 rounded-xl bg-card px-3 py-2 text-[13px] font-semibold text-destructive shadow-sm"
+                    role="alert"
+                  >
+                    <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                    {error}
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          <ResultsSheet
+            snap={sheetSnap}
+            onSnapChange={setSheetSnap}
+            heights={heights}
+            scrollRef={sheetScrollRef}
+            label={showingSaved ? 'Saved carparks' : 'Carpark list'}
+            header={
+              <div className="flex min-h-11 items-center justify-between gap-2 pb-1.5">
+                {showingSaved ? (
+                  <p className="text-[11px] font-extrabold tracking-[0.1em] text-eyebrow uppercase">
+                    Saved ones
+                  </p>
+                ) : (
+                  <>
+                    {showingNearbyCount && (
+                      <p className="sr-only" aria-live="polite">
+                        {totalNearby} {totalNearby === 1 ? 'spot' : 'spots'} nearby, sorted by{' '}
+                        {SORT_EYEBROW[sort]}
+                      </p>
+                    )}
+                    <p
+                      aria-hidden="true"
+                      className="min-w-0 truncate text-[11px] font-extrabold tracking-[0.1em] text-eyebrow uppercase"
+                    >
+                      {showingNearbyCount ? (
+                        <>
+                          <span className="font-data tabular-nums">{totalNearby}</span>{' '}
+                          spot{totalNearby === 1 ? '' : 's'} · {SORT_EYEBROW[sort]}
+                        </>
+                      ) : (
+                        'Nearby'
+                      )}
+                    </p>
+                  </>
+                )}
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setView(showingSaved ? 'list' : 'saved')}
+                    aria-pressed={showingSaved}
+                    className={cn(
+                      'inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-bold transition-colors',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      showingSaved ? 'text-link' : 'text-panel-ink hover:text-foreground',
+                    )}
+                  >
+                    <Star className={cn('size-4', saved.length > 0 && 'fill-current')} aria-hidden="true" />
+                    Saved{saved.length > 0 ? ` · ${saved.length}` : ''}
+                  </button>
+                  {!showingSaved && (
+                    // The eyebrow already names the order in force, so the
+                    // control reads just "Sort": a native select laid
+                    // invisibly over the word keeps the phone's own picker.
+                    <label className="relative inline-flex min-h-11 items-center gap-0.5 rounded-md px-2 text-sm font-bold text-link focus-within:ring-2 focus-within:ring-ring">
+                      Sort
+                      <ChevronDown className="size-4" aria-hidden="true" />
+                      <select
+                        aria-label="Sort"
+                        value={sort}
+                        onChange={(e) => setSortChoice(e.target.value as SortKey)}
+                        className="absolute inset-0 cursor-pointer opacity-0"
+                      >
+                        <option value="best">Best bet first</option>
+                        <option value="distance">Nearest first</option>
+                        <option value="availability">Most lots first</option>
+                        <option value="price">Cheapest first</option>
+                      </select>
+                    </label>
+                  )}
+                </div>
+              </div>
+            }
+          >
+            <div className="flex flex-col gap-2 px-3.5 pt-0.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              {showingSaved ? (
+                <SavedList
+                  saved={saved}
+                  liveCounts={liveCounts}
+                  freshness={feedFreshness.availability}
+                  dataAsOf={dataAsOf}
+                  selectedId={selected}
+                  onSelect={handleSelectEntry}
+                  onUnsave={unsave}
+                />
+              ) : (
+                <>
+                  {filterLabel && (
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="min-w-0 truncate text-[11px] font-extrabold tracking-[0.1em] text-eyebrow uppercase">
+                        Showing {filterLabel} only
+                      </p>
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="-my-1 -mr-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-extrabold text-bakkwa transition-colors hover:bg-bakkwa/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        Clear <span aria-hidden="true">×</span>
+                      </button>
+                    </div>
+                  )}
+                  <InstallPrompt
+                    once
+                    shownBefore={installShownBefore}
+                    className="rounded-xl border-[1.5px] px-3"
+                  />
+                  {searched && osmUnavailable && (
+                    <p className="flex items-center gap-2 rounded-xl bg-panel/70 px-3 py-2 text-xs font-semibold text-muted-foreground" role="status">
+                      <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                      Some map parking spots could not be loaded. Main carpark results are still available.
+                    </p>
+                  )}
+                  {renderNearbyBody(true)}
+                </>
+              )}
+            </div>
+          </ResultsSheet>
+
+          {/* "Search again": the signboard opens over the map. */}
+          {searchOpen && (
+            <div className="absolute inset-x-0 top-0 z-30 bg-brand-bar text-brand-bar-foreground shadow-md">
+              {renderHeaderContent(() => setSearchOpen(false))}
+            </div>
+          )}
+
+          <FiltersDialog
+            open={filtersOpen}
+            onClose={closeFilters}
+            filters={filterState}
+            handlers={filterHandlers}
+            anyFilterActive={anyFilterActive}
+            onClear={resetFilters}
+          />
+        </div>
+      </>
+    )
+  }
 
   return (
     <>
@@ -941,50 +1514,17 @@ export default function App() {
         >
           {/* The kaya signboard */}
           <header className="z-20 shrink-0 bg-brand-bar text-brand-bar-foreground shadow-md md:shadow-none">
-            <div className="mx-auto w-full max-w-screen-2xl px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
-              <div className="flex items-center justify-between gap-3 pb-3">
-                <div className="flex items-center gap-2.5">
-                  {/* Mobile carries the name and nothing else: no tile, no
-                      tagline, no second line under it. From md the sidebar's
-                      full lockup (tiles plus dot-matrix tagline) says all of
-                      that instead, so the wordmark steps back to a
-                      screen-reader-only heading rather than repeating the
-                      board beside it. */}
-                  <GantryLockup size="sm" className="hidden md:inline-flex" />
-                  <h1 className="font-display text-xl font-extrabold tracking-tight md:sr-only">
-                    EhParkLeh
-                  </h1>
-                </div>
-                <a
-                  href="https://buymeacoffee.com/zhehang"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-brand-bar-foreground/25 bg-brand-bar-foreground/10 px-3 py-1.5 text-xs font-bold text-brand-bar-foreground transition-colors hover:bg-brand-bar-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel"
-                >
-                  <Coffee className="size-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline md:hidden lg:inline">Buy me a coffee</span>
-                  <span className="sm:hidden md:inline lg:hidden">Coffee</span>
-                </a>
-              </div>
-
-              <SearchBar
-                apiBase={API_BASE}
-                loading={loading}
-                onSubmit={handleSubmit}
-                onPickSuggestion={handlePickSuggestion}
-                onNearMe={handleNearMe}
-                recents={recents}
-                onPickRecent={(r) => {
-                  runSearch(r.lat, r.lon)
-                  addRecent(r.query, r.lat, r.lon)
-                }}
-                onClearRecents={clearRecents}
-              />
-            </div>
+            {renderHeaderContent()}
           </header>
 
-          {/* Filter chip row */}
-          <div className="z-10 shrink-0 border-b border-hairline bg-background shadow-sm md:shadow-none">
+          {/* Filter chip row. On a phone the chips float over the map once
+              there are results, so before the first search they stay away. */}
+          <div
+            className={cn(
+              'z-10 shrink-0 border-b border-hairline bg-background shadow-sm md:shadow-none',
+              isMobile && 'hidden',
+            )}
+          >
             <div className="mx-auto w-full max-w-screen-2xl px-4">
               <FilterBar
                 category={category}
@@ -1036,7 +1576,10 @@ export default function App() {
               </div>
             </div>
           )}
-          {searched &&
+          {/* On a phone the out-of-date notice lives on the numbers (each count
+              is tagged LIVE, RECENT or SAVED), not in a band above them. */}
+          {!isMobile &&
+            searched &&
             !showingStaleCounts &&
             feedFreshness.availability !== 'fresh' &&
             carparks.some((cp) => cp.lots_available !== null) && (
@@ -1057,41 +1600,17 @@ export default function App() {
             </div>
           )}
 
-          <InstallPrompt />
-
-          {/* Mobile list/map/saved toggle */}
-          <div className="shrink-0 border-b border-hairline bg-background px-4 py-2 md:hidden">
-            <div className="mx-auto grid w-full max-w-screen-2xl grid-cols-3 gap-1 rounded-md bg-panel p-1">
-              {(['list', 'map', 'saved'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setView(tab)}
-                  aria-pressed={view === tab}
-                  className={cn(
-                    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[7px] py-2 font-display text-[15px] font-extrabold capitalize transition-colors',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    view === tab
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'text-panel-ink hover:text-foreground',
-                  )}
-                >
-                  {tab === 'list' ? (
-                    <List className="size-4" aria-hidden="true" />
-                  ) : tab === 'map' ? (
-                    <MapIcon className="size-4" aria-hidden="true" />
-                  ) : (
-                    <Star className={cn('size-4', saved.length > 0 && 'fill-current')} aria-hidden="true" />
-                  )}
-                  {tab}
-                </button>
-              ))}
-            </div>
-          </div>
+          {isMobile ? <InstallPrompt once shownBefore={installShownBefore} /> : <InstallPrompt />}
 
           {/* From md the map is always beside the list, so the rail only has to
-              choose between what is nearby and what is saved. */}
-          <div className="hidden shrink-0 gap-1 border-b border-hairline px-4 py-2 md:flex">
+              choose between what is nearby and what is saved. A phone shows
+              the same choice before its first search, once anything is saved. */}
+          <div
+            className={cn(
+              'shrink-0 gap-1 border-b border-hairline px-4 py-2',
+              isMobile ? (saved.length > 0 ? 'flex' : 'hidden') : 'hidden md:flex',
+            )}
+          >
             {([
               { key: 'list', label: 'Nearby' },
               // "Saved ones", as the artboard heads the screen — and distinct
@@ -1140,142 +1659,7 @@ export default function App() {
                   onUnsave={unsave}
                 />
               ) : (
-                <>
-                  {loading && (
-                    <>
-                      <p
-                        className="text-[11px] font-extrabold tracking-[0.1em] text-eyebrow uppercase"
-                        role="status"
-                        aria-live="polite"
-                      >
-                        {slowLoad
-                          ? 'Live parking data is taking longer than usual…'
-                          : preserveResultsWhileLoading
-                            ? 'Refreshing saved spots…'
-                            : 'Finding spots…'}
-                      </p>
-                      {!preserveResultsWhileLoading &&
-                        [0, 1, 2].map((i) => (
-                          <Skeleton key={i} className="h-28 w-full rounded-lg" />
-                        ))}
-                    </>
-                  )}
-
-                  {/* The offline board, per Offline.dc.html: it owns the moment
-                      where an app is most tempted to pass an old count off as a
-                      live one. */}
-                  {showingStaleCounts && (
-                    <StaleNotice
-                      lastSeenAt={dataAsOf}
-                      onRetry={retryLastSearch}
-                      retrying={loading}
-                    />
-                  )}
-
-                  {(!loading || preserveResultsWhileLoading) && totalNearby > 0 && (
-                    <div className="flex items-center justify-between gap-2 px-0.5">
-                      {/* Chrome carries `text-transform` into the accessibility tree,
-                          so the board eyebrow would be announced shouted, with its
-                          plural split across two text nodes. The live region carries
-                          a plain sentence instead and the eyebrow is decoration. */}
-                      <p className="sr-only" aria-live="polite">
-                        {totalNearby} {totalNearby === 1 ? 'spot' : 'spots'} nearby, sorted by{' '}
-                        {SORT_EYEBROW[sort]}
-                      </p>
-                      <p
-                        aria-hidden="true"
-                        className="text-[11px] font-extrabold tracking-[0.1em] text-eyebrow uppercase"
-                      >
-                        <span className="font-data tabular-nums">{totalNearby}</span>{' '}
-                        spot{totalNearby === 1 ? '' : 's'} · {SORT_EYEBROW[sort]}
-                      </p>
-                      <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                        Sort
-                        <select
-                          value={sort}
-                          onChange={(e) => setSort(e.target.value as SortKey)}
-                          className="min-h-11 rounded-md border-[1.5px] border-hairline bg-card px-2 py-1.5 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <option value="distance">Distance</option>
-                          <option value="availability">Availability</option>
-                          <option value="price">Price</option>
-                        </select>
-                      </label>
-                    </div>
-                  )}
-
-                  {/* Never searched yet: the welcome prompt. */}
-                  {!loading && !searched && totalNearby === 0 && !error && (
-                    <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
-                      <SignTile />
-                      <p className="font-display text-xl font-extrabold text-ink">
-                        Where to, boss?
-                      </p>
-                      <p className="max-w-[290px] text-sm leading-relaxed text-slate-body">
-                        Search a place or tap Near me to see live carpark availability around you.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Searched, but nothing matched: a neutral empty state, not an error. */}
-                  {!loading && searched && totalNearby === 0 && !error && (
-                    <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
-                      <SignTile />
-                      <p className="font-display text-xl font-extrabold text-ink">
-                        No public carpark here leh
-                      </p>
-                      {/* The restricted-land explanation is written as a condition,
-                          not an assertion: army camps, bases and prisons are filtered
-                          server-side and the app is not told that it happened, so
-                          "this area is restricted" is something we cannot honestly
-                          claim from here. */}
-                      <p className="max-w-[290px] text-sm leading-relaxed text-slate-body">
-                        Nothing public within {fmtRadius(radius)}. If this is an army camp, a base or a
-                        prison, that is on purpose — we leave out parking you cannot drive into.
-                        {anyFilterActive ? ' Otherwise, clear your filters or search wider.' : ' Otherwise, try searching wider.'}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-                        {radius < MAX_RADIUS && (
-                          <button
-                            type="button"
-                            onClick={() => handleRadius(MAX_RADIUS)}
-                            className="inline-flex min-h-[50px] items-center gap-2 rounded-lg bg-primary px-5 font-display text-base font-extrabold text-primary-foreground transition-colors hover:bg-kaya-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            Show nearest
-                            <ArrowRight className="size-4" aria-hidden="true" />
-                          </button>
-                        )}
-                        {anyFilterActive && (
-                          <button
-                            type="button"
-                            onClick={resetFilters}
-                            className="inline-flex min-h-[50px] items-center rounded-lg border-2 border-primary px-5 font-display text-base font-extrabold text-link transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            Clear filters
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {(!loading || preserveResultsWhileLoading) &&
-                    sortedParking.map((entry, i) => (
-                      <CarparkCard
-                        key={entry.id}
-                        entry={entry}
-                        rank={i + 1}
-                        selected={selected === entry.id}
-                        onSelect={handleSelectEntry}
-                        isFavourite={isSaved(entry.id)}
-                        onToggleFavourite={handleToggleSaved}
-                        availabilityFreshness={feedFreshness.availability}
-                        evFreshness={feedFreshness.ev}
-                        stale={showingStaleCounts}
-                      />
-                    ))}
-
-                  {showingStaleCounts && <StaleFootnote />}
-                </>
+                renderNearbyBody(false)
               )}
             </div>
           </section>
@@ -1305,17 +1689,18 @@ export default function App() {
           )}
         </div>
 
-        {/* Map */}
+        {/* Map. On a phone it lives behind the results sheet instead (above),
+            so this one is the desktop half of the split view. */}
         <section
           aria-label="Map of nearby carparks"
           className={cn(
             'relative min-h-0 flex-1',
-            view === 'map' ? 'block' : 'hidden md:block',
+            isMobile ? 'hidden' : view === 'map' ? 'block' : 'hidden md:block',
           )}
         >
           {center ? (
             <>
-              {!isMobile || view === 'map' ? (
+              {!isMobile ? (
                 <>
                   <MapLegend />
                   <Suspense fallback={<MapFallback />}>

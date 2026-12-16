@@ -236,6 +236,16 @@ interface MapProps {
   userLocation: LatLon | null
   visible: boolean
   availabilityFreshness?: FeedFreshness
+  /**
+   * Phone layout only: px of the map's top edge covered by the floating search
+   * pill and filter chips, kept clear when framing results.
+   */
+  fitPaddingTop?: number
+  /**
+   * Phone layout only: the map's box changes size as the results sheet moves,
+   * so follow it. Desktop resizes only with the window, which Leaflet handles.
+   */
+  observeResize?: boolean
 }
 
 interface MarkerMeta {
@@ -300,6 +310,8 @@ function Map({
   userLocation,
   visible,
   availabilityFreshness = 'fresh',
+  fitPaddingTop,
+  observeResize = false,
 }: MapProps) {
   const mapRef = useRef<HTMLDivElement>(null)
   const instanceRef = useRef<L.Map | null>(null)
@@ -485,12 +497,20 @@ function Map({
         [center.lat, center.lon],
         ...carparks.map((cp) => [cp.lat, cp.lon] as L.LatLngTuple),
       ]
-      map.fitBounds(L.latLngBounds(pts), { padding: [40, 40] })
+      map.fitBounds(
+        L.latLngBounds(pts),
+        fitPaddingTop === undefined
+          ? { padding: [40, 40] }
+          : { paddingTopLeft: [40, 40 + fitPaddingTop], paddingBottomRight: [40, 40] },
+      )
     } else {
       // A changed result set with no primary results: still follow the
       // destination rather than leaving the map on the previous place.
       map.setView([center.lat, center.lon], 15)
     }
+    // fitPaddingTop is read, not followed: the chips wrapping onto a new line
+    // must not reframe a map someone has already panned.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carparks, center, currentSpatialSignature])
 
   // Selection: restyle just the affected pins and open the selected popup,
@@ -524,6 +544,18 @@ function Map({
     if (!map || !visible) return
     setTimeout(() => map.invalidateSize(), 50)
   }, [visible])
+
+  // The phone's results sheet resizes the map's box. Keep the top edge where it
+  // is (pan: false), so the map reads as being covered and uncovered from
+  // below, the way the sheet moves, rather than sliding under it.
+  useEffect(() => {
+    const map = instanceRef.current
+    const el = mapRef.current
+    if (!observeResize || !map || !el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => map.invalidateSize({ pan: false }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [observeResize])
 
   useEffect(() => {
     const map = instanceRef.current
