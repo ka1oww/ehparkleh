@@ -1,0 +1,200 @@
+{
+  "Jurong Point": {
+    "found": 6,
+    "totalNumPages": 1,
+    "pageNum": 1,
+    "results": [
+      {
+        "SEARCHVAL": "FAMILY POINT CLINIC AND SURGERY",
+        "BLK_NO": "399",
+        "ROAD_NAME": "YUNG SHENG ROAD",
+        "BUILDING": "FAMILY POINT CLINIC AND SURGERY TAMAN JURONG SHOPPING CENTRE",
+        "ADDRESS": "399 YUNG SHENG ROAD FAMILY POINT CLINIC AND SURGERY TAMAN JURONG SHOPPING CENTRE SINGAPORE 610399",
+        "POSTAL": "610399",
+        "LATITUDE": "1.334844874712597",
+        "LONGITUDE": "103.7204620242775"
+      },
+      {
+        "SEARCHVAL": "GOLDEN VILLAGE (GV JURONG POINT)",
+        "BLK_NO": "1",
+        "ROAD_NAME": "JURONG WEST CENTRAL 2",
+        "BUILDING": "GOLDEN VILLAGE (GV JURONG POINT)",
+        "ADDRESS": "1 JURONG WEST CENTRAL 2 GOLDEN VILLAGE (GV JURONG POINT) SINGAPORE 648886",
+        "POSTAL": "648886",
+        "LATITUDE": "1.339452004363197",
+        "LONGITUDE": "103.7066850129261"
+      },
+      {
+        "SEARCHVAL": "JURONG POINT",
+        "BLK_NO": "1",
+        "ROAD_NAME": "JURONG WEST CENTRAL 2",
+        "BUILDING": "JURONG POINT",
+        "ADDRESS": "1 JURONG WEST CENTRAL 2 JURONG POINT SINGAPORE 648886",
+        "POSTAL": "648886",
+        "LATITUDE": "1.339452716614461",
+        "LONGITUDE": "103.7066850128896"
+      },
+      {
+        "SEARCHVAL": "JURONG POINT",
+        "BLK_NO": "63",
+        "ROAD_NAME": "JURONG WEST CENTRAL 3",
+        "BUILDING": "JURONG POINT",
+        "ADDRESS": "63 JURONG WEST CENTRAL 3 JURONG POINT SINGAPORE 648331",
+        "POSTAL": "648331",
+        "LATITUDE": "1.339401008559377",
+        "LONGITUDE": "103.7055941287289"
+      },
+      {
+        "SEARCHVAL": "JURONG POINT FOODCOURT",
+        "BLK_NO": "1",
+        "ROAD_NAME": "JURONG WEST CENTRAL 2",
+        "BUILDING": "JURONG POINT FOODCOURT",
+        "ADDRESS": "1 JURONG WEST CENTRAL 2 JURONG POINT FOODCOURT SINGAPORE 648886",
+        "POSTAL": "648886",
+        "LATITUDE": "1.340400380037503",
+        "LONGITUDE": "103.7066740585597"
+      },
+      {
+        "SEARCHVAL": "NEW HORIZON CENTRE (JURONG POINT)",
+        "BLK_NO": "1",
+        "ROAD_NAME": "JURONG WEST CENTRAL 2",
+        "BUILDING": "NEW HORIZON CENTRE (JURONG POINT)",
+        "ADDRESS": "1 JURONG WEST CENTRAL 2 NEW HORIZON CENTRE (JURONG POINT) SINGAPORE 648886",
+        "POSTAL": "648886",
+        "LATITUDE": "1.339738866121781",
+        "LONGITUDE": "103.7067895535881"
+      }
+    ]
+  },
+  "Bishan": {
+    "found": 6,
+    "totalNumPages": 1,
+    "pageNum": 1,
+    "results": [
+      {
+        "SEARCHVAL": "BISHAN - ANG MO KIO PARK (POND GARDENS)",
+        "BLK_NO": "NIL",
+        "ROAD_NAME": "NIL",
+        "BUILDING": "BISHAN - ANG MO KIO PARK (POND GARDENS)",
+        "ADDRESS": "BISHAN - ANG MO KIO PARK (POND GARDENS)",
+        "POSTAL": "NIL",
+        "LATITUDE": "1.365170695914691",
+        "LONGITUDE": "103.8362982266298"
+      },
+      {
+        "SEARCHVAL": "BISHAN 8",
+        "BLK_NO": "61",
+        "ROAD_NAME": "BISHAN STREET 21",
+        "BUILDING": "BISHAN 8",
+        "ADDRESS": "61 BISHAN STREET 21 BISHAN 8 SINGAPORE 574044",
+        "POSTAL": "574044",
+        "LATITUDE": "1.349180338466708",
+        "LONGITUDE": "103.8467025723217"
+      },
+      {
+        "SEARCHVAL": "BISHAN BUS INTERCHANGE",
+        "BLK_NO": "514",
+        "ROAD_NAME": "BISHAN STREET 13",
+        "BUILDING": "BISHAN BUS INTERCHANGE",
+        "ADDRESS": "514 BISHAN STREET 13 BISHAN BUS INTERCHANGE SINGAPORE 570514",
+        "POSTAL": "570514",
+        "LATITUDE": "1.350116942059639",
+        "LONGITUDE": "103.8497631804412"
+      },
+      {
+        "SEARCHVAL": "BISHAN COMMUNITY CLUB",
+        "BLK_NO": "51",
+        "ROAD_NAME": "BISHAN STREET 13",
+        "BUILDING": "BISHAN COMMUNITY CLUB",
+        "ADDRESS": "51 BISHAN STREET 13 BISHAN COMMUNITY CLUB SINGAPORE 579799",
+        "POSTAL": "579799",
+        "LATITUDE": "1.349478346230655",
+        "LONGITUDE": "103.8507462048994"
+      },
+      {
+        "SEARCHVAL": "BISHAN LOFT",
+        "BLK_NO": "31",
+        "ROAD_NAME": "BISHAN STREET 11",
+        "BUILDING": "BISHAN LOFT",
+        "ADDRESS": "31 BISHAN STREET 11 BISHAN LOFT SINGAPORE 579819",
+        "POSTAL": "579819",
+        "LATITUDE": "1.347521836844581",
+        "LONGITUDE": "103.8520478175324"
+      },
+      {
+        "SEARCHVAL": "BISHAN LOFT",
+        "BLK_NO": "33",
+        "ROAD_NAME": "BISHAN STREET 11",
+        "BUILDING": "BISHAN LOFT",
+        "ADDRESS": "33 BISHAN STREET 11 BISHAN LOFT SINGAPORE 579820",
+        "POSTAL": "579820",
+        "LATITUDE": "1.34682504729819",
+        "LONGITUDE": "103.8525790520322"
+      }
+    ]
+  },
+  "Tampines Mall": {
+    "found": 3,
+    "totalNumPages": 1,
+    "pageNum": 1,
+    "results": [
+      {
+        "SEARCHVAL": "TAMPINES MALL",
+        "BLK_NO": "4",
+        "ROAD_NAME": "TAMPINES CENTRAL 5",
+        "BUILDING": "TAMPINES MALL",
+        "ADDRESS": "4 TAMPINES CENTRAL 5 TAMPINES MALL SINGAPORE 529510",
+        "POSTAL": "529510",
+        "LATITUDE": "1.352527372785196",
+        "LONGITUDE": "103.9446987510717"
+      },
+      {
+        "SEARCHVAL": "TAMPINES MALL (CAR PARK ENTRANCE A)",
+        "BLK_NO": "NIL",
+        "ROAD_NAME": "NIL",
+        "BUILDING": "TAMPINES MALL (CAR PARK ENTRANCE A)",
+        "ADDRESS": "TAMPINES MALL (CAR PARK ENTRANCE A)",
+        "POSTAL": "NIL",
+        "LATITUDE": "1.352759258679618",
+        "LONGITUDE": "103.9451461508028"
+      },
+      {
+        "SEARCHVAL": "TAMPINES MALL (CAR PARK ENTRANCE B)",
+        "BLK_NO": "NIL",
+        "ROAD_NAME": "NIL",
+        "BUILDING": "TAMPINES MALL (CAR PARK ENTRANCE B)",
+        "ADDRESS": "TAMPINES MALL (CAR PARK ENTRANCE B)",
+        "POSTAL": "NIL",
+        "LATITUDE": "1.352831913092814",
+        "LONGITUDE": "103.94439771475"
+      }
+    ]
+  },
+  "520123": {
+    "found": 2,
+    "totalNumPages": 1,
+    "pageNum": 1,
+    "results": [
+      {
+        "SEARCHVAL": "123 SIMEI STREET 1 SINGAPORE 520123",
+        "BLK_NO": "123",
+        "ROAD_NAME": "SIMEI STREET 1",
+        "BUILDING": "NIL",
+        "ADDRESS": "123 SIMEI STREET 1 SINGAPORE 520123",
+        "POSTAL": "520123",
+        "LATITUDE": "1.345306618358452",
+        "LONGITUDE": "103.9531879561585"
+      },
+      {
+        "SEARCHVAL": "MY WORLD PRESCHOOL LTD.",
+        "BLK_NO": "123",
+        "ROAD_NAME": "SIMEI STREET 1",
+        "BUILDING": "MY WORLD PRESCHOOL LTD.",
+        "ADDRESS": "123 SIMEI STREET 1 MY WORLD PRESCHOOL LTD. SINGAPORE 520123",
+        "POSTAL": "520123",
+        "LATITUDE": "1.345315200255363",
+        "LONGITUDE": "103.953180072543"
+      }
+    ]
+  }
+}

@@ -1651,6 +1651,41 @@ async def suggestions(q: str = Query(...)):
     return out
 
 
+def _place_words(text) -> str:
+    """Upper-case words of `text`, punctuation dropped, so "Jurong Point",
+    "jurong  point" and "JURONG-POINT" all compare equal."""
+    if not isinstance(text, str):
+        return ""
+    return " ".join(re.findall(r"[A-Z0-9]+", text.upper()))
+
+
+def _place_match_tier(query_words: str, result: dict) -> int:
+    """How well a OneMap result names the searched place: 0 when its SEARCHVAL
+    or BUILDING is the query itself, 1 when one of them holds the query as
+    whole words, 2 otherwise. OneMap writes "NIL" for a missing BUILDING."""
+    names = [_place_words(result.get("SEARCHVAL")), _place_words(result.get("BUILDING"))]
+    names = [name for name in names if name and name != "NIL"]
+    if query_words in names:
+        return 0
+    if any(f" {query_words} " in f" {name} " for name in names):
+        return 1
+    return 2
+
+
+def best_place_match(q: str, usable: list[tuple[dict, GeocodeResult]]) -> GeocodeResult:
+    """Pick the result the searcher meant from OneMap's usable results, in
+    OneMap's order. OneMap's own first hit can be a loose match: for "Jurong
+    Point" it is a clinic in Taman Jurong Shopping Centre, with the Jurong Point
+    mall third. So a named-place search takes the first result whose name is
+    the query, else the first whose name holds it, else OneMap's first.
+    A query with a digit in it (a postcode, a block or a street address) keeps
+    OneMap's first result untouched."""
+    query_words = _place_words(q)
+    if not query_words or any(ch.isdigit() for ch in query_words):
+        return usable[0][1]
+    return min(usable, key=lambda pair: _place_match_tier(query_words, pair[0]))[1]
+
+
 @app.get("/api/geocode", response_model=GeocodeResult)
 async def geocode(q: str = Query(...)):
     try:
@@ -1670,11 +1705,16 @@ async def geocode(q: str = Query(...)):
         logger.error("OneMap geocode returned malformed results: %r", raw_results)
         raise HTTPException(status_code=502, detail="Geocoding service unavailable")
 
+    usable: list[tuple[dict, GeocodeResult]] = []
     for r in raw_results:
         try:
-            return GeocodeResult(lat=float(r["LATITUDE"]), lon=float(r["LONGITUDE"]), address=r["ADDRESS"])
+            usable.append(
+                (r, GeocodeResult(lat=float(r["LATITUDE"]), lon=float(r["LONGITUDE"]), address=r["ADDRESS"]))
+            )
         except (KeyError, ValueError, TypeError):
             continue
+    if usable:
+        return best_place_match(q, usable)
     if raw_results:
         logger.error("OneMap geocode returned no usable matches")
         raise HTTPException(status_code=502, detail="Geocoding service unavailable")
