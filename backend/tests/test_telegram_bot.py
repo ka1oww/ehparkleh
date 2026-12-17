@@ -856,3 +856,20 @@ def test_count_age_reads_the_feed_behind_the_card(monkeypatch):
     monkeypatch.setattr(main, "_datamall_cache", {"data": None, "fetched_at": 0.0})
     assert 89 <= main._telegram_count_age({"sources": ["hdb", "osm"]}) <= 95
     assert main._telegram_count_age({"sources": ["datamall"]}) is None
+
+
+async def test_the_token_never_reaches_the_logs(caplog):
+    import httpx
+
+    def handler(request):
+        return httpx.Response(200, json={"ok": True, "result": {}})
+
+    secret = TOKEN.split(":")[1]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        api = tg.TelegramApi(TOKEN, lambda: client)
+        with caplog.at_level(logging.INFO):
+            await api("sendMessage", {"chat_id": CHAT, "text": "hi"})
+    assert any("sendMessage" in r.getMessage() for r in caplog.records)
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    assert TOKEN not in logged and secret not in logged
+    assert "/bot<redacted>/sendMessage" in logged

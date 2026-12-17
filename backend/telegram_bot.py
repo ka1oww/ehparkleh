@@ -1045,6 +1045,22 @@ def warning_message(trip: ChatTrip, warning: trip_watch.Warning) -> tuple[str, O
 # ---------------------------------------------------------------------------
 # The Bot API
 # ---------------------------------------------------------------------------
+_TOKEN_IN_URL = re.compile(r"/bot\d+:[^/\s\"']+")
+
+
+class _RedactToken(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        if "/bot" in message:
+            record.msg = _TOKEN_IN_URL.sub("/bot<redacted>", message)
+            record.args = None
+        return True
+
+
+for _name in ("httpx", "httpcore"):
+    logging.getLogger(_name).addFilter(_RedactToken())
+
+
 class TelegramApi:
     """Calls to api.telegram.org. The token is in every address, so only the
     method name and the outcome are ever logged."""
