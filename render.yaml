@@ -40,3 +40,8 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
+      # The Telegram bot's token from @BotFather (README, "Turn on the
+      # Telegram bot"). Without it the bot is off. The backend registers its
+      # own webhook at start-up from RENDER_EXTERNAL_URL, which Render sets.
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false

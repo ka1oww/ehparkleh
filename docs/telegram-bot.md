@@ -1,0 +1,68 @@
+# The Telegram bot
+
+EhParkLeh can be asked in Telegram. A driver sends the bot a place, a postcode or a pin and gets the best 3 car parks near it, one line each. Tapping one shows its details. "Warn me on the way" plus Telegram's live location gives the same one early warning as Trip mode. The code is [`backend/telegram_bot.py`](../backend/telegram_bot.py), and the backend serves it at `POST /api/telegram/webhook`. Turning it on is in the README, "Turn on the Telegram bot".
+
+## What a driver can send
+
+| They send | The bot |
+|---|---|
+| A place, such as `Junction 8` or `any carpark near bishan pls` | Searches OneMap, as the website does. Chat words such as "carpark", "parking" and "pls" are dropped and the search runs again. If that finds nothing, the bot matches the car parks' own names, so `jnction8` lands on Junction 8. It does not say it guessed. Two close names far apart get two buttons to pick from. |
+| A postcode, `570246` or `S570246` | Searches that postcode. A postcode is never guessed at. |
+| A pin, with 📎 then Location | Searches right there. A pin outside Singapore is refused. |
+| A voice note | "I can't hear voice notes. Type a place or send a pin." |
+| `/start`, `/help`, `/end` | A hello, how to ask, and ending a watched trip. |
+
+When nothing matches: "Can't find that. Try a postcode or a pin 📍". When OneMap is down, a car park's own name still works, and anything else gets "Place search is down right now. Send a pin instead 📍".
+
+A chat may ask 30 times a minute. Groups are ignored: the bot answers private chats only.
+
+## The reply
+
+```
+🅿️ Near Junction 8
+Lots free now. Dot is for 6.40pm.
+
+🟢 86  Blk 514 Bishan St 13 · 250 m
+🟡 31  Blk 503/504 Bishan St 11 · 300 m
+⚪ ?   Junction 8 · 20 m
+[Blk 514] [Blk 503/504] [Junction 8]
+[More] [Filter]
+```
+
+- **Order**: the website's best bet. Car parks with lots free come first, then the ones with no live count, then the full ones, each nearest first. The search covers 1 km.
+- **The number** is the live count now. **The dot** is the forecast for 15 minutes from now, rounded up to 5 minutes, because the bot does not know where the driver is starting from. The time is stated on the second line. 🟢 is 20 or more, 🟡 is 6 to 19, 🔴 is 5 or fewer, the same thresholds as Trip mode. ⚪ means no forecast: a car park the model does not cover, or one with no live count.
+- **More** shows 4 to 6, then 7 to 9, up to 12, in the same message. **Filter** swaps the buttons for HDB, Malls and Free Sun. With a filter on, its button reads "Filter: HDB ✕" and one tap clears it.
+- **A car park's button** turns the message into its details: the name, its kind and distance, the lots free and how fresh the count is ("live" up to 3 minutes old, "recent" after that), the forecast, and the price ("Price not published" when there is none, ", free Sun and PH" where it applies). Its buttons are Google Maps, Waze, 🚗 Warn me on the way, and ‹ Back to list.
+
+Every button edits the same message, so the chat does not fill up. Each button carries its own search (the spot, the filter and the page) in its callback data, so the server keeps nothing between messages.
+
+## Warn me on the way
+
+1. **Warn me on the way** asks for live location: "Share your live location and I'll warn you if it fills up." with the steps, Google Maps and Waze, and Cancel. The ask lapses after 15 minutes.
+2. **Live location on.** The bot answers "👀 Watching. About 6.40pm there, 🟡 about 14 lots. I'll only message if it fills up." With no forecast for that car park, it says it cannot warn about it. The arrival is estimated again from every position Telegram sends: 2.6 minutes a km of straight line, as the website's [`arrival.ts`](../frontend/src/arrival.ts) does it.
+3. **Only if it matters.** Once a minute the bot runs Trip mode's own rule (`trip_watch.evaluate`, [`trip-mode.md`](trip-mode.md#the-outlook-thresholds)). If the car park is forecast at 5 lots or fewer, it sends one warning, "⚠️ Blk 514 likely full by 6.40pm" with the best car park within 500 m ("Blk 503 has 64 free, 180 m away.", Switch: Maps, Switch: Waze, Keep going). With nothing better nearby, it says "Nearby is filling up too. Allow extra time." A trip warns once at most. The bot stays quiet with no forecast, with live counts more than 5 minutes old, and while the arrival is more than 100 minutes away.
+4. **It ends** on arrival (within 150 m of the car park, or of the one it offered), when sharing stops or runs out, on `/end`, after 15 minutes with no position, or after 2 hours.
+
+Live location sent without tapping Warn me on the way first gets "Pick a car park first." After a restart the bot has forgotten its trips. The next position from a trip it no longer knows gets "I lost track of your trip. Tap Warn me on the way again.", once.
+
+## What it keeps, and the logs
+
+- Between searches: nothing.
+- For a trip: the chat, the car park, the latest position and the arrival estimate, in memory only, until the trip ends. A restart forgets them. At most 2,000 trips at once.
+- The logs say what kind of message came in (`kind=place`, `kind=pin`), when a trip warned or ended, and when a Telegram call failed. They never hold the place typed, a position, a name, a chat id or the token.
+
+## Security
+
+- **The token** is read from `TELEGRAM_BOT_TOKEN` in the environment and nowhere else. It is part of every Bot API address, so the API client logs the method name only. A value that is not shaped like a token leaves the bot off, and the log says `reason=token_format` without echoing it.
+- **The webhook** answers 404 while the bot is off. Otherwise it reads a call only when Telegram's `X-Telegram-Bot-Api-Secret-Token` header matches, compared in constant time, and answers 403 to anything else. The secret is made from the token (an HMAC), so there is no second value to set, and a new token gives a new secret.
+- **Registration** is automatic. At start-up the backend calls `setWebhook` with `RENDER_EXTERNAL_URL` + `/api/telegram/webhook` and the secret, for messages, edited messages (live location) and button taps only, then sets the command list. It runs again on every start, which is harmless. Without `RENDER_EXTERNAL_URL` (a local run) it skips this and logs `telegram webhook result=skipped`.
+- The bot talks to `api.telegram.org` only, through the backend's shared HTTP client.
+
+## On Render's free tier
+
+The free server sleeps when idle. The keep-warm job pings it every 4 minutes, so it is mostly awake. When it is asleep, Telegram's first delivery can wait about 30 seconds while it starts. Telegram retries, so the message is answered late, not lost.
+
+## Not built
+
+- **Voice notes.** Possible with a free speech-to-text tier (Cloudflare Workers AI or Groq Whisper) and one more Render key, which sends the clip to that service. Queued as a follow-up.
+- WhatsApp needs a phone number of its own, so it is not planned.
