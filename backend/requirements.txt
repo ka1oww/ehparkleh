@@ -7,6 +7,8 @@ python-dotenv==1.2.2
 pydantic==2.13.4
 # Arrival forecast: evaluates the exported model trees (forecast_core.py).
 numpy==2.5.5
+# Web push for Trip mode: VAPID signing and payload encryption (trip_watch.py).
+pywebpush==2.5.0
 # Test-only (harmless in prod; kept here so one install covers CI + local)
 pytest==9.1.1
 pytest-asyncio==1.4.0

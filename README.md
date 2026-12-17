@@ -65,7 +65,7 @@ The backend sends cache state and freshness deadlines in response headers. The f
 - Live OSM parking entries are shown for unfiltered searches; they are hidden from the list, map, and nearby count whenever a filter is active because they do not carry the filter data needed to verify a match.
 - Cluster dense map markers, frame a new result set, and preserve manual map movement when availability refreshes or the supplemental OSM layer lands later. Selecting a card opens its map popup, which carries the same number as the list card.
 - On phone widths the map fills the screen, with filters floating over it as one chip row (All, HDB, Has lots, EV, Malls) and the rest behind a Filters button. Results sit in a draggable pull-up sheet (half, full list, or full map). Each card leads with the live lot count as a large number, tagged LIVE (lit, with a green dot), RECENT or SAVED; its second line is the distance and one short price such as $1.20/hr, with the full rate, Share and Waze appearing once a card is opened. Results default to "best bet first": car parks with live lots come before ones with no data. HDB cards add a forecast line under the live count, such as "About 358 at 5.40pm", always tagged FORECAST: the free lots the model expects when you arrive, with the arrival time estimated once from the distance. Where there is no forecast, the line is not shown. On desktop the map fills the window and the search, filters and results float over it as a translucent liquid-glass rail (a smoked night glass in dark mode), using the same cards as the phone sheet.
-- Trip mode: Go on a card (or Confirm ah, or Waze) still opens the directions, and also starts a trip to that car park. A compact panel follows it: the live count, the forecast for the arrival time, and a stripe that turns green, amber or red as that forecast falls. It refreshes about once a minute while the app is open, survives leaving for Maps and a reload, and ends itself 15 minutes after the expected arrival or on End. If the car park is forecast to be nearly full, it offers one nearby car park with live lots, once per trip; one tap switches the trip and opens directions there. How it works is in [`docs/trip-mode.md`](docs/trip-mode.md).
+- Trip mode: Go on a card (or Confirm ah, or Waze) still opens the directions, and also starts a trip to that car park. A compact panel follows it: the live count, the forecast for the arrival time, and a stripe that turns green, amber or red as that forecast falls. It refreshes about once a minute while the app is open, survives leaving for Maps and a reload, and ends itself 15 minutes after the expected arrival or on End. If the car park is forecast to be nearly full, it offers one nearby car park with live lots, once per trip; one tap switches the trip and opens directions there. With nothing better nearby, it gives one heads-up that car parks nearby are filling up too. Where the phone allows notifications (an iPhone needs EhParkLeh on its Home Screen, iOS 16.4 or later), the server watches the trip too and sends that one warning as a notification while the driver is in Maps; tapping it switches the trip and opens directions to the other car park. How it works is in [`docs/trip-mode.md`](docs/trip-mode.md).
 - Keep recent searches, saved favourites, shareable result URLs, and the last results for offline use. The app is an installable PWA with iOS and Android wrappers through Capacitor.
 
 EhParkLeh finds parking. It does not handle payment, booking, or accounts.
@@ -123,6 +123,28 @@ Searching by place name goes through OneMap, which needs an account login. The b
    ```
 
    A JSON reply with `lat`, `lon` and `address` means place search is on. `{"detail":"Place search is temporarily unavailable"}` means the backend could not log in: check the email and password in Render for typos. After a failed login, or a search OneMap rejects even with a fresh token, the backend waits a minute before logging in again. The backend log names the reason (for example "OneMap login failed (HTTP 404)") and never the email, password or token.
+
+### Turn on web push
+
+Trip mode's warning reaches a driver who is in Maps by web push. It needs a VAPID key pair: the public half goes to the phone (the web app asks the backend for it, so Vercel needs nothing), and the private half signs each notification. Until both values are set, `/api/push/key` answers 503 and Trip mode warns only while the app is open, as before. Never paste the private key into chat, an issue or a commit.
+
+1. **Get a key pair.** The pair made for this deploy is in a file kept outside the repository (ask whoever set up web push). To make a new one, with the backend's packages installed:
+
+   ```bash
+   python -c "import base64;from cryptography.hazmat.primitives.asymmetric import ec;from cryptography.hazmat.primitives import serialization as s;k=ec.generate_private_key(ec.SECP256R1());b=lambda x:base64.urlsafe_b64encode(x).rstrip(b'=').decode();print('VAPID_PUBLIC_KEY='+b(k.public_key().public_bytes(s.Encoding.X962,s.PublicFormat.UncompressedPoint)));print('VAPID_PRIVATE_KEY='+b(k.private_numbers().private_value.to_bytes(32,'big')))"
+   ```
+
+   A new pair cuts off every phone that subscribed with the old one, until it next starts a trip.
+2. **Add both values to Render.** Sign in at <https://dashboard.render.com>, click the `ehparkleh-backend` service, then **Environment** in the left menu. Click **Add Environment Variable**: key `VAPID_PUBLIC_KEY`, value the public half. Click **Add Environment Variable** again: key `VAPID_PRIVATE_KEY`, value the private half. Click **Save, rebuild, and deploy** (or **Save Changes**). `VAPID_SUBJECT` is optional: the contact the push services see, `https://ehparkleh.vercel.app` by default.
+3. **Check it works** once the deploy shows *Live*:
+
+   ```bash
+   curl -s "https://ehparkleh-backend.onrender.com/api/push/key"
+   ```
+
+   `{"public_key":"B..."}` means web push is on. The backend log says `web_push configured=True` at start-up. It logs each send by outcome only (sent, gone, failed), never the subscription, the keys or the trip.
+
+Trips are kept in the backend's memory only. A redeploy or restart forgets them; the app hands its trip back the next time it is opened.
 
 ### Checking which commit the backend is actually running
 

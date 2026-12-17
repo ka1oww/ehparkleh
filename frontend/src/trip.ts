@@ -8,8 +8,13 @@
 // While the app is open the trip is checked about once a minute: the live
 // count, the forecast for the arrival time, and the outlook it gives (good,
 // filling, nearly full). If the carpark is forecast to be nearly full, the
-// trip offers one nearby carpark with live lots, once per trip at most. The
-// trip ends itself 15 minutes after the expected arrival, or on End.
+// trip offers one nearby carpark with live lots, once per trip at most. With
+// no such carpark it gives one heads-up that carparks nearby are filling up
+// too. The trip ends itself 15 minutes after the expected arrival, or on End.
+//
+// Where the phone allows notifications, the server watches the trip with the
+// same rule while the app is closed (push.ts, backend/trip_watch.py). The one
+// warning is shared: whichever shows it first, the other stays quiet.
 //
 // Everything here is plain data and pure functions, so the lifecycle can be
 // tested without a browser; useTrip.ts owns the timers and the storage.
@@ -17,6 +22,7 @@
 import { estimateTripArrival, MAX_ARRIVAL_MIN } from './arrival'
 import { fetchForecasts, readForecast, type ForecastReading } from './forecast'
 import { gmapsHref, wazeHref } from './navLinks'
+import type { PushRecord } from './push'
 import type { Carpark, CarparkForecast } from './types'
 
 /** Where the trip is kept, so it survives a trip out to Maps and a reload. */
@@ -78,16 +84,33 @@ export interface TripAlternative extends TripPlace {
 
 export interface Trip {
   v: typeof VERSION
+  /** A random id the server knows the trip by, for web push. */
+  id: string
   carpark: TripPlace
   nav: NavApp
   startedAt: number
   /** Expected arrival, epoch ms, on the 5-minute grid. */
   arrive: number
   reading: TripReading | null
-  /** True once the trip has offered an alternative: one warning per trip. */
+  /** True once the trip has warned, here or by notification: one warning per trip. */
   warned: boolean
   /** The offer on screen, until it is taken, dismissed or no longer true. */
   warning: TripAlternative | null
+  /**
+   * The heads-up on screen: nearly full and nothing better nearby. Shown until
+   * dismissed or the forecast recovers.
+   */
+  crowded: boolean
+}
+
+/** A random trip id, in the form the server accepts. */
+export function newTripId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  } catch {
+    /* fall through */
+  }
+  return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`
 }
 
 // ---------------------------------------------------------------------------
@@ -109,6 +132,7 @@ export function startTrip(start: TripStart, now: number): Trip | null {
   if (arrive === null) return null
   return {
     v: VERSION,
+    id: newTripId(),
     carpark: { ...start.carpark },
     nav: start.nav,
     startedAt: now,
@@ -116,6 +140,7 @@ export function startTrip(start: TripStart, now: number): Trip | null {
     reading: start.reading ?? null,
     warned: false,
     warning: null,
+    crowded: false,
   }
 }
 
@@ -168,18 +193,23 @@ export interface TripCheck {
 }
 
 /**
- * The trip after a check. A nearly-full forecast with an alternative raises the
- * one warning the trip is allowed; a warning still on screen is taken down if
- * the forecast no longer says nearly full.
+ * The trip after a check. A nearly-full forecast raises the one warning the
+ * trip is allowed: the alternative, or with none the heads-up that carparks
+ * nearby are filling up too. A warning still on screen is taken down if the
+ * forecast no longer says nearly full.
  */
 export function applyCheck(trip: Trip, check: TripCheck): Trip {
   const next: Trip = { ...trip, reading: check.reading }
   const full = check.reading.forecast !== null && outlookFor(check.reading.forecast.lots) === 'full'
-  if (!trip.warned && full && check.alternative) {
+  if (!trip.warned && full) {
+    // checkTrip looked for an alternative, as it does for every unwarned
+    // nearly-full trip, so none here means there is nothing better nearby.
     next.warned = true
-    next.warning = check.alternative
-  } else if (trip.warning && !full) {
+    if (check.alternative) next.warning = check.alternative
+    else next.crowded = true
+  } else if ((trip.warning || trip.crowded) && !full) {
     next.warning = null
+    next.crowded = false
   } else if (trip.warning) {
     // The offer says "has N lots now", so N moves with the live count. One
     // that has dropped below plenty is no longer worth offering.
@@ -193,7 +223,26 @@ export function applyCheck(trip: Trip, check: TripCheck): Trip {
 
 /** Put the warning away. The trip has had its one warning either way. */
 export function dismissWarning(trip: Trip): Trip {
-  return { ...trip, warning: null, warned: true }
+  return { ...trip, warning: null, crowded: false, warned: true }
+}
+
+/**
+ * The trip after the server's notification for it: the warning counts as
+ * shown, and a tapped switch is taken. Untapped, the switch offer is put on
+ * the panel as if the app had found it (unless the driver chose Keep going),
+ * so the app and the banner tell the same story.
+ */
+export function applyPushRecord(trip: Trip, record: PushRecord, now: number): Trip {
+  if (record.trip !== trip.id) return trip
+  if (record.kind === 'switch' && record.to) {
+    if (record.tapped) {
+      return trip.carpark.id === record.to.id ? trip : switchTrip(trip, record.to, now)
+    }
+    if (trip.warned) return trip
+    return { ...trip, warned: true, warning: record.kept ? null : record.to }
+  }
+  if (trip.warned) return trip
+  return { ...trip, warned: true, crowded: !record.kept }
 }
 
 /**
@@ -211,6 +260,7 @@ export function switchTrip(trip: Trip, to: TripAlternative, now: number): Trip {
     reading: { lots: to.lots, total: to.total, checkedAt: trip.reading?.checkedAt ?? now, forecast: null },
     warned: true,
     warning: null,
+    crowded: false,
   }
 }
 
@@ -365,6 +415,8 @@ export function parseTrip(raw: string | null): Trip | null {
     if (!carpark || !isNum(v.startedAt) || !isNum(v.arrive)) return null
     return {
       v: VERSION,
+      // A trip stored before web push has no id: it gets one now.
+      id: typeof v.id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(v.id) ? v.id : newTripId(),
       carpark,
       nav: v.nav === 'waze' ? 'waze' : 'gmaps',
       startedAt: v.startedAt,
@@ -372,6 +424,7 @@ export function parseTrip(raw: string | null): Trip | null {
       reading: readReading(v.reading),
       warned: v.warned === true,
       warning: readAlternative(v.warning),
+      crowded: v.crowded === true,
     }
   } catch {
     return null

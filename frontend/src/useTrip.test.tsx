@@ -159,8 +159,11 @@ describe('Trip mode', () => {
     await tick(MIN)
     expect(carparkCalls()).toHaveLength(3)
     expect(outlook()).toBe('full')
-    // Nowhere else to go: red, but no warning.
+    // Nowhere else to go: red, and the one warning is the heads-up instead.
     expect(warning()).toBeNull()
+    expect(document.querySelector('[data-trip-crowded]')?.textContent).toContain(
+      'Car parks nearby are filling up too. Allow extra time to find a lot.',
+    )
   })
 
   it('warns once when nearly full, offering the nearest carpark with live lots', async () => {

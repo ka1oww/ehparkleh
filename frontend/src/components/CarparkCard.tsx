@@ -1,4 +1,4 @@
-import { memo, useState } from 'react'
+import { memo, useState, type MouseEvent } from 'react'
 import { Navigation2, Wallet, Info, Star, Share2, Zap, Droplets, ArrowRight, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -43,7 +43,7 @@ function fmtDistance(m: number): string {
 // sitting next to a link that plainly says "Waze" — so drivers read the Google
 // link as gone. The eyebrow under the copy names the destination, and the
 // accessible name says it too, without touching the captain's wording.
-export function NavigateCta({ lat, lon, onGo }: { lat: number; lon: number; onGo?: () => void }) {
+export function NavigateCta({ lat, lon, onGo }: { lat: number; lon: number; onGo?: (e: MouseEvent<HTMLAnchorElement>) => void }) {
   return (
     <a
       href={gmapsHref(lat, lon)}
@@ -52,7 +52,7 @@ export function NavigateCta({ lat, lon, onGo }: { lat: number; lon: number; onGo
       aria-label="Confirm ah — navigate with Google Maps"
       onClick={(e) => {
         e.stopPropagation()
-        onGo?.()
+        onGo?.(e)
       }}
       className="pointer-events-auto inline-flex min-h-11 flex-col items-center justify-center rounded-md bg-primary px-3 py-1 font-display text-sm leading-tight font-extrabold text-primary-foreground transition-colors hover:bg-kaya-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
@@ -77,7 +77,7 @@ export function NavLink({
   href: string
   label: string
   icon: LucideIcon
-  onGo?: () => void
+  onGo?: (e: MouseEvent<HTMLAnchorElement>) => void
 }) {
   return (
     <a
@@ -86,7 +86,7 @@ export function NavLink({
       rel="noopener noreferrer"
       onClick={(e) => {
         e.stopPropagation()
-        onGo?.()
+        onGo?.(e)
       }}
       className="pointer-events-auto inline-flex min-h-11 items-center gap-1 rounded-md px-2.5 py-2 text-xs font-bold text-link transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >

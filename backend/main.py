@@ -4,9 +4,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import FastAPI, Query, HTTPException, Response
+from fastapi import FastAPI, Query, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, Literal
 import httpx
 import math
@@ -21,6 +21,7 @@ from pathlib import Path
 from restricted import RestrictedDataError, load_restricted_areas
 import arrival_forecast
 import forecast_core
+import trip_watch
 
 # One definition of the cross-layer dedup radius for the build and the live
 # /api/parking/osm layer alike (see backend/restricted.py for the precedent):
@@ -72,6 +73,10 @@ _upstream_client: Optional[httpx.AsyncClient] = None
 # artefact is missing or unreadable: then /api/forecast answers 503 and the app
 # shows no forecast line, and everything else is served as before.
 _forecast_service: Optional[arrival_forecast.ForecastService] = None
+# Web push for Trip mode (trip_watch.py): the trips being watched, in memory
+# only, and the task that checks them once a minute.
+_trip_store = trip_watch.TripStore()
+_trip_watch_task: Optional[asyncio.Task] = None
 
 # Google Places API config (used by the Phase 1 enrichment crawler).
 GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_API_KEY", "")
@@ -156,7 +161,7 @@ async def lifespan(_app: FastAPI):
     # Load the static carpark dataset once at startup.
     global _carpark_cache, _upstream_client
     global _avail_refresh_task, _ev_refresh_task, _datamall_refresh_task
-    global _forecast_service
+    global _forecast_service, _trip_watch_task
     _carpark_cache = load_carpark_records()
     # Load the restricted-area polygons up front so a missing or truncated set
     # aborts the boot instead of silently serving unfiltered results.
@@ -178,8 +183,15 @@ async def lifespan(_app: FastAPI):
         prime_live_feed_caches(trigger="startup")
         if _forecast_service is not None:
             _forecast_service.prime()
+        if web_push_config() is not None:
+            _trip_watch_task = asyncio.create_task(_trip_watch_loop(), name="trip-watch")
+        logger.info("web_push configured=%s", web_push_config() is not None)
         yield
     finally:
+        if _trip_watch_task is not None:
+            _trip_watch_task.cancel()
+            await asyncio.gather(_trip_watch_task, return_exceptions=True)
+            _trip_watch_task = None
         # A shutdown must not leave refresh tasks using a client that has just
         # been closed. Cancellation does not alter the last-good snapshots.
         refresh_tasks = [
@@ -220,7 +232,8 @@ ALLOWED_ORIGINS = _PROD_ORIGINS + _BASE_ORIGINS + _EXTRA_ORIGINS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_methods=["GET"],   # read-only API
+    # Read-only, except that Trip mode's web push registers and ends a trip.
+    allow_methods=["GET", "PUT", "DELETE"],
     allow_headers=["*"],
     expose_headers=[
         "Server-Timing",
@@ -2054,6 +2067,211 @@ async def get_forecast(
         history_to=str(service.model.meta.get("history_to", "")),
     )
 
+
+
+# ---------------------------------------------------------------------------
+# Web push for Trip mode
+# ---------------------------------------------------------------------------
+# After Go, a phone that allows notifications hands its trip here, and the
+# watcher (trip_watch.py) sends one notification if the carpark is likely to
+# be full on arrival. The VAPID key pair identifies this server to the push
+# services. Both halves live only in the environment (Render), never in the
+# repo or a log; until both are set, the endpoints answer 503 and the app
+# behaves as it did before web push.
+VAPID_DEFAULT_SUBJECT = "https://ehparkleh.vercel.app"
+# Live counts older than this are not good enough to warn from.
+TRIP_WATCH_MAX_DATA_AGE_SECONDS = 5 * 60
+WEB_PUSH_UNAVAILABLE = "Web push is not set up on this server."
+
+
+@dataclass(frozen=True)
+class WebPushConfig:
+    public_key: str
+    private_key: str
+    subject: str
+
+
+def web_push_config() -> Optional[WebPushConfig]:
+    public = os.getenv("VAPID_PUBLIC_KEY", "").strip()
+    private = os.getenv("VAPID_PRIVATE_KEY", "").strip()
+    if not public or not private:
+        return None
+    return WebPushConfig(public, private, os.getenv("VAPID_SUBJECT", "").strip() or VAPID_DEFAULT_SUBJECT)
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(..., min_length=1, max_length=200)
+    auth: str = Field(..., min_length=1, max_length=100)
+
+
+class PushSubscriptionIn(BaseModel):
+    endpoint: str = Field(..., min_length=1, max_length=1024)
+    keys: PushKeys
+
+
+class TripWatchIn(BaseModel):
+    subscription: PushSubscriptionIn
+    carpark: str = Field(..., min_length=1, max_length=64)
+    # Expected arrival, epoch milliseconds, as the app's trip keeps it.
+    arrive: int
+    nav: Literal["gmaps", "waze"] = "gmaps"
+
+
+class TripWatchOut(BaseModel):
+    watching: bool
+
+
+class PushKeyOut(BaseModel):
+    public_key: str
+
+
+async def _trip_watch_nearby(lat: float, lon: float, radius: int) -> Optional[list[dict]]:
+    """The /api/carparks answer around a point, or None when it is too old to warn from."""
+    fetched_at = _avail_cache.get("fetched_at") or 0.0
+    try:
+        found = await get_carparks(
+            Response(),
+            lat=lat,
+            lon=lon,
+            radius=radius,
+            category=None,
+            free_sun_ph=False,
+            has_lots=False,
+            has_ev=False,
+            has_carwash=False,
+        )
+    except HTTPException:
+        return None
+    fetched_at = _avail_cache.get("fetched_at") or fetched_at
+    if not fetched_at or time.monotonic() - fetched_at > TRIP_WATCH_MAX_DATA_AGE_SECONDS:
+        return None
+    return [c if isinstance(c, dict) else c.model_dump() for c in found]
+
+
+async def _trip_watch_forecasts(ids: list[str], arrive: float) -> dict[str, int]:
+    """Forecast lots at ``arrive`` (epoch seconds) for the carparks the model covers."""
+    if not ids or _forecast_service is None:
+        return {}
+    try:
+        answer = await get_forecast(
+            Response(), carpark=ids, arrive=datetime.fromtimestamp(arrive, timezone.utc)
+        )
+    except HTTPException:
+        return {}
+    return {f.carpark: f.lots_available for f in answer.forecasts}
+
+
+def _send_web_push(config: WebPushConfig, subscription: dict, payload: dict, ttl: int) -> int:
+    """Post one notification. Returns the push service's HTTP status (0: no answer)."""
+    from pywebpush import WebPushException, webpush
+
+    try:
+        response = webpush(
+            subscription_info=subscription,
+            data=json.dumps(payload),
+            vapid_private_key=config.private_key,
+            vapid_claims={"sub": config.subject},
+            ttl=ttl,
+            timeout=10,
+            headers={"Urgency": "high"},
+        )
+    except WebPushException as exc:
+        return getattr(getattr(exc, "response", None), "status_code", 0) or 0
+    return getattr(response, "status_code", 201)
+
+
+async def _trip_watch_send(trip: trip_watch.WatchedTrip, payload: dict) -> trip_watch.SendResult:
+    config = web_push_config()
+    if config is None:
+        return "failed"
+    ttl = max(60, int(trip.ends_at - time.time()))
+    try:
+        status = await asyncio.to_thread(_send_web_push, config, trip.subscription, payload, ttl)
+    except Exception as exc:
+        logger.warning("web_push result=error error_type=%s", type(exc).__name__)
+        return "failed"
+    # The log names the outcome only: never the endpoint, the keys or the trip.
+    if 200 <= status < 300:
+        logger.info("web_push result=sent kind=%s", payload.get("kind"))
+        return "sent"
+    if status in (404, 410):
+        logger.info("web_push result=gone status=%d", status)
+        return "gone"
+    logger.warning("web_push result=failed status=%d", status)
+    return "failed"
+
+
+async def _trip_watch_loop() -> None:
+    while True:
+        try:
+            if _trip_store.trips:
+                await trip_watch.run_once(
+                    _trip_store, _trip_watch_nearby, _trip_watch_forecasts, _trip_watch_send
+                )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("trip_watch loop_error error_type=%s", type(exc).__name__)
+        await asyncio.sleep(trip_watch.CHECK_INTERVAL_SECONDS)
+
+
+def _require_web_push() -> WebPushConfig:
+    config = web_push_config()
+    if config is None:
+        raise HTTPException(status_code=503, detail=WEB_PUSH_UNAVAILABLE)
+    return config
+
+
+@app.get("/api/push/key", response_model=PushKeyOut)
+async def get_push_key(response: Response):
+    """The public half of the VAPID key pair, for the browser's push subscription."""
+    config = _require_web_push()
+    response.headers["Cache-Control"] = "no-store"
+    return PushKeyOut(public_key=config.public_key)
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+    if forwarded:
+        return forwarded
+    return request.client.host if request.client else ""
+
+
+@app.put("/api/trips/{trip_id}", response_model=TripWatchOut)
+async def put_trip_watch(trip_id: str, body: TripWatchIn, request: Request):
+    """Watch a trip: start one, or hand one back after the server restarted.
+
+    ``watching`` is false for a trip that has already sent its warning.
+    """
+    _require_web_push()
+    place = next((cp for cp in _carpark_cache if cp.get("id") == body.carpark), None)
+    if place is None:
+        raise HTTPException(status_code=404, detail="Unknown carpark.")
+    trip = trip_watch.WatchedTrip(
+        id=trip_id,
+        subscription=body.subscription.model_dump(),
+        carpark=trip_watch.Place(
+            id=place["id"],
+            title=str(place.get("address") or place["id"])[: trip_watch.MAX_TITLE_CHARS],
+            lat=float(place["lat"]),
+            lon=float(place["lon"]),
+        ),
+        nav=body.nav,
+        arrive=body.arrive / 1000,
+        client=_client_ip(request),
+    )
+    try:
+        watching = _trip_store.put(trip, time.time())
+    except trip_watch.TripRejected as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return TripWatchOut(watching=watching)
+
+
+@app.delete("/api/trips/{trip_id}", status_code=204)
+async def delete_trip_watch(trip_id: str):
+    """Stop watching a trip: it ended, or the app showed its warning itself."""
+    _trip_store.remove(trip_id)
+    return Response(status_code=204)
 
 # Short TTL cache for the live OSM/Overpass layer, keyed by rounded coords +
 # radius (~110m granularity). Overpass enforces strict fair-use and blocks
