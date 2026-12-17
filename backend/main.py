@@ -2231,7 +2231,7 @@ async def get_push_key(response: Response):
 
 
 def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
     if forwarded:
         return forwarded
     return request.client.host if request.client else ""

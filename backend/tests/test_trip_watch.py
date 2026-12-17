@@ -272,14 +272,15 @@ def test_the_store_is_bounded():
     assert store.put(make_trip("trip-0002"), NOW)
 
 
-def test_one_client_holds_only_a_few_trips():
-    store = tw.TripStore(max_per_client=3)
-    for i in range(3):
-        store.put(make_trip(f"trip-000{i}", client="1.2.3.4"), NOW)
+def test_one_client_holds_twenty_trips():
+    assert tw.MAX_TRIPS_PER_CLIENT == 20
+    store = tw.TripStore()
+    for i in range(20):
+        store.put(make_trip(f"trip-{i:04d}", client="1.2.3.4"), NOW)
     with pytest.raises(tw.TripRejected):
-        store.put(make_trip("trip-0009", client="1.2.3.4"), NOW)
+        store.put(make_trip("trip-9999", client="1.2.3.4"), NOW)
     assert store.put(make_trip("trip-0001", client="1.2.3.4"), NOW)
-    assert store.put(make_trip("trip-0009", client="5.6.7.8"), NOW)
+    assert store.put(make_trip("trip-9999", client="5.6.7.8"), NOW)
 
 
 def test_a_full_store_makes_room_by_dropping_expired_trips():
@@ -373,7 +374,7 @@ async def test_nearby_refuses_old_live_counts(monkeypatch):
     assert await main._trip_watch_nearby(1.36, 103.85, 500) is None
 
 
-async def test_endpoint_caps_trips_per_forwarded_client(push_configured):
+async def test_endpoint_cap_keys_on_the_proxy_appended_address(push_configured):
     from fastapi import HTTPException
 
     arrive = int((main.time.time() + 1800) * 1000)
@@ -381,14 +382,14 @@ async def test_endpoint_caps_trips_per_forwarded_client(push_configured):
     def body():
         return main.TripWatchIn(subscription=APPLE, carpark="BE1", arrive=arrive)
 
-    for i in range(3):
-        await main.put_trip_watch(f"trip-000{i}", body(), fake_request("1.1.1.1, 10.0.0.1"))
+    for i in range(20):
+        await main.put_trip_watch(f"trip-{i:04d}", body(), fake_request(f"spoof-{i}, 1.1.1.1"))
     with pytest.raises(HTTPException) as exc:
-        await main.put_trip_watch("trip-0009", body(), fake_request("1.1.1.1, 10.0.0.2"))
+        await main.put_trip_watch("trip-9999", body(), fake_request("another-spoof, 1.1.1.1"))
     assert exc.value.status_code == 422
-    assert (await main.put_trip_watch("trip-0001", body(), fake_request("1.1.1.1"))).watching is True
-    await main.put_trip_watch("trip-0008", body(), fake_request("2.2.2.2"))
-    for i in range(3):
-        await main.put_trip_watch(f"trip-010{i}", body(), fake_request(host="7.7.7.7"))
+    assert (await main.put_trip_watch("trip-0001", body(), fake_request("x, 1.1.1.1"))).watching is True
+    await main.put_trip_watch("trip-9998", body(), fake_request("1.1.1.1, 2.2.2.2"))
+    for i in range(20):
+        await main.put_trip_watch(f"trip-10{i:02d}", body(), fake_request(host="7.7.7.7"))
     with pytest.raises(HTTPException):
-        await main.put_trip_watch("trip-0109", body(), fake_request(host="7.7.7.7"))
+        await main.put_trip_watch("trip-1999", body(), fake_request(host="7.7.7.7"))
