@@ -61,12 +61,7 @@ export function TripPushSheet({ card, onEnable, onClose }: Props) {
   const heading = card.kind === 'home-screen' ? 'Want a warning while you drive?' : 'Warn me in Maps?'
 
   return (
-    <div
-      className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/30 p-3 sm:items-center"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && step !== 'asking') onClose()
-      }}
-    >
+    <div className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/30 p-3 sm:items-center">
       <div
         role="dialog"
         aria-modal="true"

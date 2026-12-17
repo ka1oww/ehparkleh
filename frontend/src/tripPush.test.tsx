@@ -314,6 +314,14 @@ describe('TripPushSheet', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it.each(['ask', 'home-screen'] as const)('a tap on the backdrop does not close the %s card', (kind) => {
+    const onClose = vi.fn()
+    render(<TripPushSheet card={{ ...card, kind }} onEnable={async () => true} onClose={onClose} />)
+    fireEvent.click(screen.getByRole('dialog').parentElement as HTMLElement)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
   it('Turn on asks, then opens the directions, or offers one big button if that is blocked', async () => {
     vi.useRealTimers()
     const onEnable = vi.fn(async () => true)
