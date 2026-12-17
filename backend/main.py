@@ -21,6 +21,7 @@ from pathlib import Path
 from restricted import RestrictedDataError, load_restricted_areas
 import arrival_forecast
 import forecast_core
+import telegram_bot as tg
 import trip_watch
 
 # One definition of the cross-layer dedup radius for the build and the live
@@ -77,6 +78,9 @@ _forecast_service: Optional[arrival_forecast.ForecastService] = None
 # only, and the task that checks them once a minute.
 _trip_store = trip_watch.TripStore()
 _trip_watch_task: Optional[asyncio.Task] = None
+# The Telegram bot (telegram_bot.py): None until TELEGRAM_BOT_TOKEN is set.
+_telegram_bot: Optional[tg.Bot] = None
+_telegram_tasks: list[asyncio.Task] = []
 
 # Google Places API config (used by the Phase 1 enrichment crawler).
 GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_API_KEY", "")
@@ -161,7 +165,7 @@ async def lifespan(_app: FastAPI):
     # Load the static carpark dataset once at startup.
     global _carpark_cache, _upstream_client
     global _avail_refresh_task, _ev_refresh_task, _datamall_refresh_task
-    global _forecast_service, _trip_watch_task
+    global _forecast_service, _trip_watch_task, _telegram_bot, _telegram_tasks
     _carpark_cache = load_carpark_records()
     # Load the restricted-area polygons up front so a missing or truncated set
     # aborts the boot instead of silently serving unfiltered results.
@@ -186,8 +190,16 @@ async def lifespan(_app: FastAPI):
         if web_push_config() is not None:
             _trip_watch_task = asyncio.create_task(_trip_watch_loop(), name="trip-watch")
         logger.info("web_push configured=%s", web_push_config() is not None)
+        _telegram_bot, _telegram_tasks = start_telegram_bot()
+        logger.info("telegram configured=%s", _telegram_bot is not None)
         yield
     finally:
+        if _telegram_bot is not None:
+            pending = _telegram_tasks + list(_telegram_bot._tasks)
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+            _telegram_bot, _telegram_tasks = None, []
         if _trip_watch_task is not None:
             _trip_watch_task.cancel()
             await asyncio.gather(_trip_watch_task, return_exceptions=True)
@@ -2272,6 +2284,158 @@ async def delete_trip_watch(trip_id: str):
     """Stop watching a trip: it ended, or the app showed its warning itself."""
     _trip_store.remove(trip_id)
     return Response(status_code=204)
+
+
+# ---------------------------------------------------------------------------
+# Telegram bot (telegram_bot.py, docs/telegram-bot.md)
+# ---------------------------------------------------------------------------
+# Telegram tokens are "<bot id>:<35 letters>". Anything else is a typo in the
+# Render setting, and the bot stays off rather than calling Telegram with it.
+TELEGRAM_TOKEN_RE = re.compile(r"^\d{5,15}:[A-Za-z0-9_-]{30,64}$")
+
+
+def telegram_token() -> Optional[str]:
+    """The bot token, from the environment only. Never logged."""
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    return token if TELEGRAM_TOKEN_RE.match(token) else None
+
+
+def _onemap_title(raw: dict, fallback: str) -> str:
+    """What the reply calls a OneMap place: its building, else its block and road."""
+    building = str(raw.get("BUILDING") or "").strip()
+    if building and building.upper() != "NIL":
+        return tg.nice_name(building)
+    block = str(raw.get("BLK_NO") or "").strip()
+    road = str(raw.get("ROAD_NAME") or "").strip()
+    if road and road.upper() != "NIL":
+        return tg.nice_name(f"BLK {block} {road}" if block and block.upper() != "NIL" else road)
+    return fallback
+
+
+async def _telegram_find_place(text: str, is_postcode: bool) -> Optional[tg.Spot]:
+    """The bot's place search: the website's OneMap search and its best match."""
+    try:
+        resp = await onemap_search(_active_upstream_client(), text)
+        resp.raise_for_status()
+        data = resp.json()
+    except Exception as exc:
+        raise tg.PlaceSearchDown() from exc
+    raw_results = data.get("results") if isinstance(data, dict) else None
+    if not isinstance(raw_results, list):
+        raise tg.PlaceSearchDown()
+    usable: list[tuple[dict, GeocodeResult]] = []
+    for r in raw_results:
+        try:
+            result = GeocodeResult(lat=float(r["LATITUDE"]), lon=float(r["LONGITUDE"]), address=r["ADDRESS"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if SG_LAT_MIN <= result.lat <= SG_LAT_MAX and SG_LON_MIN <= result.lon <= SG_LON_MAX:
+            usable.append((r, result))
+    if not usable:
+        return None
+    best = best_place_match(text, usable)
+    raw = next(r for r, result in usable if result is best)
+    return tg.Spot(best.lat, best.lon, _onemap_title(raw, text))
+
+
+async def _telegram_nearby(lat: float, lon: float, radius: int, flt: str) -> Optional[list[dict]]:
+    """The /api/carparks answer for the bot, or None while the data is loading."""
+    query = tg.FILTER_QUERY.get(flt, {})
+    try:
+        found = await get_carparks(
+            Response(),
+            lat=lat,
+            lon=lon,
+            radius=radius,
+            category=query.get("category"),
+            free_sun_ph=bool(query.get("free_sun_ph", False)),
+            has_lots=False,
+            has_ev=False,
+            has_carwash=False,
+        )
+    except HTTPException as exc:
+        # Outside Singapore is an empty answer, a cold start is "try again".
+        return None if exc.status_code >= 500 else []
+    return [c if isinstance(c, dict) else c.model_dump() for c in found]
+
+
+def _telegram_count_age(card: dict) -> Optional[float]:
+    """Seconds since the feed behind this card's live count was read."""
+    cache = _avail_cache if "hdb" in (card.get("sources") or []) else _datamall_cache
+    fetched_at = cache.get("fetched_at") or 0.0
+    return max(0.0, time.monotonic() - fetched_at) if fetched_at else None
+
+
+def _telegram_card_at(card_id: str) -> Optional[tuple[float, float]]:
+    """Where a car park a button names is, from the served dataset."""
+    records = _carpark_cache
+    if card_id.startswith(DATAMALL_RECORD_ID_PREFIX):
+        records = _datamall_records_with_counts(_datamall_cache.get("data") or {})
+    record = next((cp for cp in records if cp.get("id") == card_id), None)
+    return (float(record["lat"]), float(record["lon"])) if record else None
+
+
+def _telegram_names() -> tg.NameIndex:
+    """The car parks' names, for the best guess at a misspelt place."""
+    return tg.NameIndex(
+        [
+            (str(cp.get("name") or cp.get("address") or ""), float(cp["lat"]), float(cp["lon"]))
+            for cp in _carpark_cache
+        ]
+    )
+
+
+def start_telegram_bot() -> tuple[Optional[tg.Bot], list[asyncio.Task]]:
+    """Start the bot when TELEGRAM_BOT_TOKEN is set: the trip watcher, and the
+    webhook registration when Render says where this server lives."""
+    token = telegram_token()
+    if token is None:
+        if os.getenv("TELEGRAM_BOT_TOKEN", "").strip():
+            logger.warning("telegram configured=false reason=token_format")
+        return None, []
+    api = tg.TelegramApi(token, lambda: _upstream_client)
+    bot = tg.Bot(
+        api=api,
+        find_place=_telegram_find_place,
+        nearby=_telegram_nearby,
+        forecasts=_trip_watch_forecasts,
+        count_age=_telegram_count_age,
+        card_at=_telegram_card_at,
+        names=_telegram_names(),
+        watch_nearby=_trip_watch_nearby,
+    )
+    tasks = [asyncio.create_task(bot.run(), name="telegram-trips")]
+    base = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    if base.startswith("https://"):
+        tasks.append(
+            asyncio.create_task(
+                tg.register_webhook(api, base + tg.WEBHOOK_PATH, tg.webhook_secret(token)),
+                name="telegram-webhook",
+            )
+        )
+    else:
+        logger.warning("telegram webhook result=skipped reason=no_public_url")
+    return bot, tasks
+
+
+@app.post(tg.WEBHOOK_PATH, include_in_schema=False)
+async def telegram_webhook(request: Request):
+    """Updates from Telegram. Only a call carrying the webhook's secret header
+    is read; the reply goes out in the background, so Telegram gets its 200
+    at once."""
+    bot = _telegram_bot
+    token = telegram_token()
+    if bot is None or token is None:
+        raise HTTPException(status_code=404, detail="Not Found")
+    if not tg.secret_ok(request.headers.get(tg.SECRET_HEADER), tg.webhook_secret(token)):
+        raise HTTPException(status_code=403, detail="Forbidden")
+    try:
+        update = await request.json()
+    except ValueError:
+        update = None
+    if isinstance(update, dict):
+        bot.dispatch(update)
+    return Response(status_code=200)
 
 # Short TTL cache for the live OSM/Overpass layer, keyed by rounded coords +
 # radius (~110m granularity). Overpass enforces strict fair-use and blocks
