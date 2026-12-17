@@ -992,6 +992,98 @@ async def test_geocode_skips_isolated_malformed_matches(monkeypatch):
     )
 
 
+# OneMap search pages recorded from the live service (via /api/suggestions on
+# 17 Dec 2026), laid out in OneMap's documented result shape. "Jurong Point" is
+# the case that went wrong: OneMap ranks a clinic in Taman Jurong Shopping
+# Centre first and the Jurong Point mall third.
+ONEMAP_NAMED_PLACES_FIXTURE = Path(__file__).parent / "fixtures" / "onemap_search_named_places.json"
+
+
+def _onemap_page(query):
+    return json.loads(ONEMAP_NAMED_PLACES_FIXTURE.read_text())[query]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "recorded, query, address",
+    [
+        ("Jurong Point", "Jurong Point", "1 JURONG WEST CENTRAL 2 JURONG POINT SINGAPORE 648886"),
+        ("Jurong Point", "jurong  point ", "1 JURONG WEST CENTRAL 2 JURONG POINT SINGAPORE 648886"),
+        ("Bishan", "Bishan", "BISHAN - ANG MO KIO PARK (POND GARDENS)"),
+        ("Tampines Mall", "Tampines Mall", "4 TAMPINES CENTRAL 5 TAMPINES MALL SINGAPORE 529510"),
+        ("520123", "520123", "123 SIMEI STREET 1 SINGAPORE 520123"),
+    ],
+)
+async def test_geocode_lands_on_the_named_place(monkeypatch, recorded, query, address):
+    page = _onemap_page(recorded)
+    _mock_onemap_payload(monkeypatch, page)
+
+    result = await main.geocode(q=query)
+
+    assert result.address == address
+    expected = next(r for r in page["results"] if r["ADDRESS"] == address)
+    assert (result.lat, result.lon) == (float(expected["LATITUDE"]), float(expected["LONGITUDE"]))
+
+
+@pytest.mark.asyncio
+async def test_geocode_prefers_a_name_holding_the_query_over_a_loose_first_hit(monkeypatch):
+    """With no result named exactly "Jurong Point", a result whose name holds
+    the phrase still beats OneMap's loose first hit."""
+    page = _onemap_page("Jurong Point")
+    page["results"] = [
+        r for r in page["results"] if main._place_words(r["SEARCHVAL"]) != "JURONG POINT"
+    ]
+    _mock_onemap_payload(monkeypatch, page)
+
+    result = await main.geocode(q="Jurong Point")
+
+    assert result.address == "1 JURONG WEST CENTRAL 2 GOLDEN VILLAGE (GV JURONG POINT) SINGAPORE 648886"
+
+
+@pytest.mark.asyncio
+async def test_geocode_keeps_onemaps_first_hit_when_no_name_matches(monkeypatch):
+    page = _onemap_page("Jurong Point")
+    _mock_onemap_payload(monkeypatch, page)
+
+    result = await main.geocode(q="Yung Sheng clinic")
+
+    assert result.address == page["results"][0]["ADDRESS"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("query", ["520123", "123 Simei Street 1"])
+async def test_geocode_keeps_onemaps_first_hit_for_postcodes_and_addresses(monkeypatch, query):
+    """A query with a digit in it is a postcode or an address: OneMap's own
+    first result stands, even when a later result is named exactly as typed."""
+    page = _onemap_page("520123")
+    page["results"][1]["SEARCHVAL"] = page["results"][1]["BUILDING"] = query.upper()
+    _mock_onemap_payload(monkeypatch, page)
+
+    result = await main.geocode(q=query)
+
+    assert result.address == "123 SIMEI STREET 1 SINGAPORE 520123"
+
+
+@pytest.mark.asyncio
+async def test_geocode_ranking_skips_malformed_matches(monkeypatch):
+    page = _onemap_page("Jurong Point")
+    for r in page["results"]:
+        if r["ADDRESS"] == "1 JURONG WEST CENTRAL 2 JURONG POINT SINGAPORE 648886":
+            del r["LATITUDE"]
+    _mock_onemap_payload(monkeypatch, page)
+
+    result = await main.geocode(q="Jurong Point")
+
+    assert result.address == "63 JURONG WEST CENTRAL 3 JURONG POINT SINGAPORE 648331"
+
+
+def test_place_match_tier_ignores_nil_and_partial_words():
+    assert main._place_match_tier("JURONG POINT", {"SEARCHVAL": "Jurong-Point", "BUILDING": "NIL"}) == 0
+    assert main._place_match_tier("JURONG POINT", {"SEARCHVAL": "GV JURONG POINT", "BUILDING": "NIL"}) == 1
+    assert main._place_match_tier("JURONG POINT", {"SEARCHVAL": "JURONG POINTE", "BUILDING": "NIL"}) == 2
+    assert main._place_match_tier("NIL", {"SEARCHVAL": None, "BUILDING": "NIL"}) == 2
+
+
 def _snapshot_feature(osm_id, lat, lon, name=None, fee=None, parking_type=None):
     """One record in enrich/osm_parking.json's shape, as crawl_osm.py writes it."""
     return {
