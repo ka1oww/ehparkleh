@@ -4,25 +4,26 @@ import robots from '../public/robots.txt?raw'
 import sitemap from '../public/sitemap.xml?raw'
 
 // Search engines index what index.html serves before any JavaScript runs.
-// These checks pin the crawlable surface: the About copy and the JSON-LD
-// must live in the static HTML, not be rendered by React into #root.
+// These checks pin the crawlable surface: the meta description, the JSON-LD
+// and the sitemap. The page shows nothing outside #root, so there is no
+// visible About copy below the app.
 describe('crawlable landing content', () => {
-  it('serves the About section as static HTML outside #root', () => {
-    const rootAt = html.indexOf('<div id="root">')
-    const aboutAt = html.indexOf('<section id="ehparkleh-about"')
-    expect(rootAt).toBeGreaterThan(-1)
-    expect(aboutAt).toBeGreaterThan(rootAt)
+  const doc = new DOMParser().parseFromString(html, 'text/html')
 
-    const about = html.slice(aboutAt, html.indexOf('</section>', aboutAt))
-    expect(about).toMatch(/<h1>EhParkLeh: find parking near you in Singapore<\/h1>/)
-    const h2s = [...about.matchAll(/<h2>(.*?)<\/h2>/g)].map((m) => m[1])
-    expect(h2s).toEqual([
-      'Live carpark availability',
-      'HDB, mall, street, and private parking',
-      'Rates and free Sunday parking',
-      'EV charging',
-      'What EhParkLeh does not do',
-    ])
+  it('renders nothing visible outside #root', () => {
+    const children = Array.from(doc.body.children)
+    const root = children.find((el) => el.id === 'root')
+    expect(root).toBeDefined()
+    expect(root!.children).toHaveLength(0)
+    expect(root!.textContent?.trim()).toBe('')
+    expect(children.filter((el) => el !== root).map((el) => el.tagName)).toEqual(['SCRIPT'])
+    expect(doc.getElementById('ehparkleh-about')).toBeNull()
+  })
+
+  it('keeps the meta description', () => {
+    expect(doc.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
+      'Find parking near you in Singapore, right now.',
+    )
   })
 
   it('embeds valid schema.org JSON-LD for the app', () => {
