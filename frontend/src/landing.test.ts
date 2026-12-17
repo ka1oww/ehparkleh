@@ -8,16 +8,21 @@ import sitemap from '../public/sitemap.xml?raw'
 // and the sitemap. The page shows nothing outside #root, so there is no
 // visible About copy below the app.
 describe('crawlable landing content', () => {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+
   it('renders nothing visible outside #root', () => {
-    const body = html.slice(html.indexOf('<body>'), html.indexOf('</body>'))
-    expect(body).toContain('<div id="root"></div>')
-    expect(body).not.toMatch(/<(section|h1|h2|p)\b/)
-    expect(html).not.toContain('ehparkleh-about')
+    const children = Array.from(doc.body.children)
+    const root = children.find((el) => el.id === 'root')
+    expect(root).toBeDefined()
+    expect(root!.children).toHaveLength(0)
+    expect(root!.textContent?.trim()).toBe('')
+    expect(children.filter((el) => el !== root).map((el) => el.tagName)).toEqual(['SCRIPT'])
+    expect(doc.getElementById('ehparkleh-about')).toBeNull()
   })
 
   it('keeps the meta description', () => {
-    expect(html).toContain(
-      '<meta name="description" content="Find parking near you in Singapore, right now." />',
+    expect(doc.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
+      'Find parking near you in Singapore, right now.',
     )
   })
 
