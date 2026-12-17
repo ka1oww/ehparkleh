@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react'
 import { ChevronDown, Coffee, AlertCircle, ArrowRight, ArrowLeft, WifiOff, Loader2, Star, X } from 'lucide-react'
 import { getCurrentPosition } from './geo'
+import { isPlaceSearchDown, PLACE_SEARCH_DOWN_MESSAGE } from './placeSearch'
 import { cn } from '@/lib/utils'
 import { SearchBar } from '@/components/SearchBar'
 import { MAX_RADIUS } from '@/components/RadiusSelect'
@@ -777,12 +778,16 @@ export default function App() {
       const res = await fetch(`${API_BASE}/api/geocode?q=${encodeURIComponent(query)}`)
       if (destinationSeq !== destinationSeqRef.current) return
       if (!res.ok) {
+        const down = await isPlaceSearchDown(res)
+        if (destinationSeq !== destinationSeqRef.current) return
         // A failed place lookup says nothing about the health of the results
         // feed: whatever is already on screen keeps its live presentation.
         setError(
           res.status === 404
             ? "Couldn't find that place. Try another search."
-            : "Can't reach the server right now. Please try again shortly.",
+            : down
+              ? PLACE_SEARCH_DOWN_MESSAGE
+              : "Can't reach the server right now. Please try again shortly.",
         )
         setLoading(false)
         return

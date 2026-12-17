@@ -31,5 +31,12 @@ services:
         sync: false
       - key: GOOGLE_PLACES_API_KEY
         sync: false
+      # The free OneMap account place search logs in with (README, "Turn on
+      # place search"). Without both, /api/geocode and /api/suggestions
+      # answer 503.
+      - key: ONEMAP_EMAIL
+        sync: false
+      - key: ONEMAP_PASSWORD
+        sync: false
       - key: ALLOWED_ORIGINS
         sync: false

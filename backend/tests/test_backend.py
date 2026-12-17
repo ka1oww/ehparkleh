@@ -66,6 +66,18 @@ async def reset_live_caches():
     main._datamall_refresh_task = None
 
 
+@pytest.fixture(autouse=True)
+def onemap_logged_in(monkeypatch):
+    """The OneMap search tests here mock only the search call, so give them a
+    token manager that already holds a valid token. Login itself is covered in
+    test_onemap_auth.py."""
+    manager = main.OneMapTokenManager()
+    manager._token = "test-token"
+    manager._refresh_at = float("inf")
+    monkeypatch.setattr(main, "_onemap_tokens", manager)
+    return manager
+
+
 # ---------------------------------------------------------------------------
 # Data loading
 # ---------------------------------------------------------------------------
@@ -752,6 +764,8 @@ async def test_carparks_fetches_feeds_concurrently_and_exposes_timing(monkeypatc
 @pytest.mark.asyncio
 async def test_suggestions_propagates_onemap_http_failure(monkeypatch):
     class _SuggestionResponse:
+        status_code = 503
+
         def raise_for_status(self):
             request = main.httpx.Request("GET", "https://www.onemap.gov.sg")
             response = main.httpx.Response(503, request=request)
@@ -801,6 +815,8 @@ async def test_suggestions_propagates_onemap_timeout(monkeypatch):
 @pytest.mark.asyncio
 async def test_suggestions_keeps_valid_no_match_empty(monkeypatch):
     class _SuggestionResponse:
+        status_code = 200
+
         def raise_for_status(self):
             return None
 
@@ -825,6 +841,8 @@ async def test_suggestions_keeps_valid_no_match_empty(monkeypatch):
 @pytest.mark.asyncio
 async def test_suggestions_rejects_wholly_malformed_matches(monkeypatch):
     class _SuggestionResponse:
+        status_code = 200
+
         def raise_for_status(self):
             return None
 
@@ -857,6 +875,8 @@ async def test_suggestions_rejects_wholly_malformed_matches(monkeypatch):
 @pytest.mark.asyncio
 async def test_suggestions_skips_isolated_malformed_matches(monkeypatch):
     class _SuggestionResponse:
+        status_code = 200
+
         def raise_for_status(self):
             return None
 
@@ -887,6 +907,8 @@ async def test_suggestions_skips_isolated_malformed_matches(monkeypatch):
 
 def _mock_onemap_payload(monkeypatch, payload):
     class _OneMapResponse:
+        status_code = 200
+
         def raise_for_status(self):
             return None
 

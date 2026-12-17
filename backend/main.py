@@ -124,6 +124,26 @@ DATAMALL_DEDUP_RADIUS_M = 500.0
 # prefix.
 DATAMALL_RECORD_ID_PREFIX = "datamall_lta_"
 
+# OneMap place search (/api/geocode, /api/suggestions). OneMap's search answers
+# 401 without a token, so the backend logs in with a free OneMap account
+# (ONEMAP_EMAIL, ONEMAP_PASSWORD) and sends the token on every search. Both are
+# secrets, set in the Render dashboard (see render.yaml), and are read at each
+# login rather than at import, so tests and a redeploy pick them up. Never log
+# them.
+ONEMAP_SEARCH_URL = "https://www.onemap.gov.sg/api/common/elastic/search"
+ONEMAP_TOKEN_URL = "https://www.onemap.gov.sg/api/auth/post/getToken"
+# A token lasts 3 days (OneMap API docs, Authentication). Renew it this long
+# before its stated expiry so a request never goes out with a dying token.
+ONEMAP_TOKEN_REFRESH_MARGIN_SECONDS = 3600.0
+# OneMap warns that repeated getToken calls can get an account rate-limit
+# banned, so a failed login is not retried for this long: searches in the
+# meantime answer 503 at once instead of each trying to log in again.
+ONEMAP_LOGIN_RETRY_SECONDS = 60.0
+# Used only if a login reply carries no readable expiry. The 401 retry still
+# covers a token that dies sooner.
+ONEMAP_FALLBACK_TOKEN_LIFETIME_SECONDS = 24 * 3600.0
+PLACE_SEARCH_UNAVAILABLE = "Place search is temporarily unavailable"
+
 # Input bounds. Rejecting coordinates outside Singapore (and capping radius) also
 # keeps inf/nan out of the distance math and the Overpass query, and stops an
 # oversized radius from turning into an expensive/abusive upstream request.
@@ -1433,18 +1453,179 @@ async def health():
     }
 
 
+# ---------------------------------------------------------------------------
+# OneMap search authentication
+# ---------------------------------------------------------------------------
+class OneMapUnavailable(Exception):
+    """Place search cannot authenticate with OneMap: no account configured, or
+    the login failed. The endpoints turn it into a 503."""
+
+
+class OneMapTokenManager:
+    """Logs in to OneMap with ONEMAP_EMAIL / ONEMAP_PASSWORD and caches the
+    token in memory until shortly before it expires.
+
+    One lock guards the login, so a burst of searches on a cold or expiring
+    token logs in once and the rest reuse that token. Nothing here logs,
+    returns or raises the email, password or token.
+    """
+
+    def __init__(self, *, clock=time.time):
+        self._clock = clock
+        self._token: Optional[str] = None
+        self._refresh_at = 0.0
+        self._login_blocked_until = 0.0
+        self._warned_missing = False
+        self._lock = asyncio.Lock()
+
+    def invalidate(self, token: str) -> None:
+        """Drop `token` after OneMap rejected it. A newer token, already fetched
+        by a concurrent request, is kept."""
+        if self._token == token:
+            self._token = None
+            self._refresh_at = 0.0
+
+    def reject_fresh(self, token: str) -> None:
+        """OneMap rejected a token it had just issued: logging in again will not
+        help, so hold off further logins for the retry window."""
+        self.invalidate(token)
+        self._login_blocked_until = self._clock() + ONEMAP_LOGIN_RETRY_SECONDS
+
+    def _cached(self) -> Optional[str]:
+        if self._token is not None and self._clock() < self._refresh_at:
+            return self._token
+        return None
+
+    async def get_token(self, client: httpx.AsyncClient) -> str:
+        token = self._cached()
+        if token is not None:
+            return token
+        async with self._lock:
+            # Another request may have logged in while this one waited.
+            token = self._cached()
+            if token is not None:
+                return token
+            return await self._login(client)
+
+    async def _login(self, client: httpx.AsyncClient) -> str:
+        email = os.getenv("ONEMAP_EMAIL", "").strip()
+        password = os.getenv("ONEMAP_PASSWORD", "")
+        if not email or not password:
+            if not self._warned_missing:
+                logger.warning(
+                    "OneMap place search is off: ONEMAP_EMAIL and ONEMAP_PASSWORD are not both set"
+                )
+                self._warned_missing = True
+            raise OneMapUnavailable()
+        self._warned_missing = False
+
+        now = self._clock()
+        if now < self._login_blocked_until:
+            raise OneMapUnavailable()
+        try:
+            resp = await client.post(
+                ONEMAP_TOKEN_URL, json={"email": email, "password": password}
+            )
+            status = resp.status_code
+            body = resp.json() if status == 200 else None
+        except Exception as exc:
+            # The type only: an exception's text could echo the request.
+            self._login_failed(f"request error {type(exc).__name__}")
+            raise OneMapUnavailable() from None
+        token = body.get("access_token") if isinstance(body, dict) else None
+        if status != 200 or not isinstance(token, str) or not token:
+            self._login_failed(f"HTTP {status}" if status != 200 else "no token in reply")
+            raise OneMapUnavailable()
+
+        expires_at = _onemap_expiry(body.get("expiry_timestamp"), now)
+        # Never schedule the next login sooner than a minute away, so a reply
+        # whose expiry is already inside the margin cannot cause a login per
+        # request.
+        self._refresh_at = max(
+            expires_at - ONEMAP_TOKEN_REFRESH_MARGIN_SECONDS, now + ONEMAP_LOGIN_RETRY_SECONDS
+        )
+        self._token = token
+        self._login_blocked_until = 0.0
+        logger.info(
+            "OneMap login ok; token renews at %s",
+            datetime.fromtimestamp(self._refresh_at, timezone.utc).isoformat(),
+        )
+        return token
+
+    def _login_failed(self, reason: str) -> None:
+        self._token = None
+        self._refresh_at = 0.0
+        self._login_blocked_until = self._clock() + ONEMAP_LOGIN_RETRY_SECONDS
+        logger.warning(
+            "OneMap login failed (%s); place search answers 503 for %ds before trying again",
+            reason,
+            int(ONEMAP_LOGIN_RETRY_SECONDS),
+        )
+
+
+def _onemap_expiry(raw, now: float) -> float:
+    """OneMap's expiry_timestamp as epoch seconds. The docs show a string of
+    UNIX seconds; milliseconds are accepted too, and anything unreadable falls
+    back to a fixed lifetime."""
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return now + ONEMAP_FALLBACK_TOKEN_LIFETIME_SECONDS
+    if not math.isfinite(value) or value <= 0:
+        return now + ONEMAP_FALLBACK_TOKEN_LIFETIME_SECONDS
+    if value > 1e12:
+        value /= 1000.0
+    return value
+
+
+def _onemap_rejected_token(resp) -> bool:
+    """True when OneMap refused the token: HTTP 401, or the documented
+    expired-token reply that carries an "error" about the token."""
+    if resp.status_code == 401:
+        return True
+    if resp.status_code != 200:
+        return False
+    try:
+        body = resp.json()
+    except Exception:
+        return False
+    error = body.get("error") if isinstance(body, dict) else None
+    return isinstance(error, str) and "token" in error.lower()
+
+
+_onemap_tokens = OneMapTokenManager()
+
+
+async def onemap_search(client: httpx.AsyncClient, q: str):
+    """One OneMap search with the account token. A rejected token is dropped
+    and the search is retried once with a fresh one. Raises OneMapUnavailable
+    when no token can be had."""
+    params = {"searchVal": q, "returnGeom": "Y", "getAddrDetails": "Y", "pageNum": 1}
+    token = await _onemap_tokens.get_token(client)
+    resp = await client.get(ONEMAP_SEARCH_URL, params=params, headers={"Authorization": token})
+    if not _onemap_rejected_token(resp):
+        return resp
+    _onemap_tokens.invalidate(token)
+    token = await _onemap_tokens.get_token(client)
+    resp = await client.get(ONEMAP_SEARCH_URL, params=params, headers={"Authorization": token})
+    if _onemap_rejected_token(resp):
+        _onemap_tokens.reject_fresh(token)
+        logger.warning("OneMap search rejected a freshly issued token")
+        raise OneMapUnavailable()
+    return resp
+
+
 @app.get("/api/suggestions", response_model=list[Suggestion])
 async def suggestions(q: str = Query(...)):
     if len(q.strip()) < 2:
         return []
     try:
         async with httpx.AsyncClient() as client:
-            resp = await client.get(
-                "https://www.onemap.gov.sg/api/common/elastic/search",
-                params={"searchVal": q, "returnGeom": "Y", "getAddrDetails": "Y", "pageNum": 1},
-            )
+            resp = await onemap_search(client, q)
         resp.raise_for_status()
         data = resp.json()
+    except OneMapUnavailable as exc:
+        raise HTTPException(status_code=503, detail=PLACE_SEARCH_UNAVAILABLE) from exc
     except httpx.TimeoutException as exc:
         logger.exception("OneMap suggestions request timed out")
         raise HTTPException(status_code=504, detail="Address service timed out") from exc
@@ -1474,12 +1655,11 @@ async def suggestions(q: str = Query(...)):
 async def geocode(q: str = Query(...)):
     try:
         async with httpx.AsyncClient() as client:
-            resp = await client.get(
-                "https://www.onemap.gov.sg/api/common/elastic/search",
-                params={"searchVal": q, "returnGeom": "Y", "getAddrDetails": "Y", "pageNum": 1},
-            )
+            resp = await onemap_search(client, q)
         resp.raise_for_status()
         data = resp.json()
+    except OneMapUnavailable as exc:
+        raise HTTPException(status_code=503, detail=PLACE_SEARCH_UNAVAILABLE) from exc
     except Exception:
         # Upstream unreachable / non-200 / unparseable: a service problem (502),
         # distinct from a valid search that simply found nothing (404 below).

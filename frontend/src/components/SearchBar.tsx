@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { CheckingLotsChip } from '@/components/BrandMark'
 import { cn } from '@/lib/utils'
 import { formatLastSeen } from '@/stale'
+import { isPlaceSearchDown, PLACE_SEARCH_DOWN_MESSAGE } from '@/placeSearch'
 import type { Suggestion } from '@/types'
 import type { RecentSearch } from '@/useRecentSearches'
 
@@ -33,7 +34,9 @@ interface Props {
 const LISTBOX_ID = 'searchbar-listbox'
 const STATUS_ID = 'searchbar-status'
 const SUGGESTIONS_TIMEOUT_MS = 5_000
-type SuggestionState = 'idle' | 'loading' | 'ready' | 'empty' | 'error'
+// 'down': the backend's place search is switched off (its 503), which a
+// retry will not fix, unlike 'error'.
+type SuggestionState = 'idle' | 'loading' | 'ready' | 'empty' | 'error' | 'down'
 
 // One focused-search row, per Search.dc.html: an icon that says where the row
 // came from (a clock for somewhere you have been, a pin for somewhere the
@@ -145,7 +148,15 @@ export function SearchBar({
       const res = await fetch(`${apiBase}/api/suggestions?q=${encodeURIComponent(value)}`, {
         signal: controller.signal,
       })
-      if (!res.ok) throw new Error(`suggestions ${res.status}`)
+      if (!res.ok) {
+        const down = await isPlaceSearchDown(res)
+        if (!down) throw new Error(`suggestions ${res.status}`)
+        if (requestId !== suggestionRequestRef.current) return
+        setSuggestions([])
+        setSuggestionState('down')
+        setOpen(true)
+        return
+      }
       const data: Suggestion[] = await res.json()
       if (requestId !== suggestionRequestRef.current) return
       setSuggestions(data)
@@ -227,7 +238,9 @@ export function SearchBar({
   ]
   const checking = open && suggestionState === 'loading' && query.trim().length >= 2
   const showSuggestionMessage =
-    open && query.trim().length >= 2 && (suggestionState === 'empty' || suggestionState === 'error')
+    open &&
+    query.trim().length >= 2 &&
+    (suggestionState === 'empty' || suggestionState === 'error' || suggestionState === 'down')
   // One popup, always: sections, then whichever footer the state calls for.
   // Two absolutely-positioned boxes would otherwise sit on top of each other
   // the moment a no-match arrives while there are recents to show.
@@ -283,6 +296,7 @@ export function SearchBar({
           suggestions.length > 0 ||
           suggestionState === 'empty' ||
           suggestionState === 'error' ||
+          suggestionState === 'down' ||
           recents.length > 0
         ) setOpen(true)
       }}
@@ -402,6 +416,11 @@ export function SearchBar({
                 >
                   Retry
                 </button>
+              </div>
+            ) : suggestionState === 'down' ? (
+              <div className="flex items-center gap-2.5">
+                <AlertCircle className="size-4 shrink-0 text-kopi" aria-hidden="true" />
+                <span className="min-w-0 flex-1">{PLACE_SEARCH_DOWN_MESSAGE}</span>
               </div>
             ) : (
               'No matching addresses found.'

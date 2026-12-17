@@ -452,6 +452,25 @@ describe('App search result states', () => {
     expect(screen.queryByText(/Couldn't find that place/i)).not.toBeInTheDocument()
   })
 
+  it('says place search is down, and to use Near me, when the backend has it switched off', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/api/geocode')
+          ? { ok: false, status: 503, json: async () => ({ detail: 'Place search is temporarily unavailable' }) }
+          : okJson([]),
+      ),
+    )
+    render(<App />)
+    await screen.findByText(/No public carpark here leh/i)
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'ION Orchard' } })
+    fireEvent.submit(screen.getByRole('search'))
+
+    expect(await screen.findByText('Place search is down right now. Try Near me or a recent search.')).toBeInTheDocument()
+    expect(screen.queryByText(/Can't reach the server/i)).not.toBeInTheDocument()
+  })
+
   it('only obtains location after the person chooses Near me', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => okJson([])))
     const { getCurrentPosition } = await import('./geo')
