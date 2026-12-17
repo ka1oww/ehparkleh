@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, type MouseEvent } from 'react'
 import { Droplets, Info, Navigation2, Wallet } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -43,7 +43,8 @@ interface Props {
   /** The feed could not be reached: counts read `~060` and the tag SAVED. */
   stale?: boolean
   /** Directions were opened for this carpark: Trip mode starts. */
-  onGo?: (id: string, nav: NavApp) => void
+  /** Go (or Confirm ah, or Waze) was tapped; the event lets the first Go hold the link back. */
+  onGo?: (id: string, nav: NavApp, e: MouseEvent<HTMLAnchorElement>) => void
 }
 
 function fmtDistance(m: number): string {
@@ -151,7 +152,7 @@ function GoLink({
   lon: number
   title: string
   muted: boolean
-  onGo?: () => void
+  onGo?: (e: MouseEvent<HTMLAnchorElement>) => void
 }) {
   return (
     <a
@@ -161,7 +162,7 @@ function GoLink({
       aria-label={`Go to ${title} with Google Maps`}
       onClick={(e) => {
         e.stopPropagation()
-        onGo?.()
+        onGo?.(e)
       }}
       className={cn(
         'pointer-events-auto inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[12px] px-3.5 font-display text-[15px] font-extrabold transition-colors',
@@ -277,7 +278,7 @@ function MobileCarparkCardImpl({
               lon={entry.lon}
               title={title}
               muted={noCount || full}
-              onGo={onGo && (() => onGo(entry.id, 'gmaps'))}
+              onGo={onGo && ((e) => onGo(entry.id, 'gmaps', e))}
             />
           )}
         </div>
@@ -334,9 +335,9 @@ function MobileCarparkCardImpl({
                 href={wazeHref(entry.lat, entry.lon)}
                 label="Waze"
                 icon={Navigation2}
-                onGo={onGo && (() => onGo(entry.id, 'waze'))}
+                onGo={onGo && ((e) => onGo(entry.id, 'waze', e))}
               />
-              <NavigateCta lat={entry.lat} lon={entry.lon} onGo={onGo && (() => onGo(entry.id, 'gmaps'))} />
+              <NavigateCta lat={entry.lat} lon={entry.lon} onGo={onGo && ((e) => onGo(entry.id, 'gmaps', e))} />
             </div>
           </div>
         )}

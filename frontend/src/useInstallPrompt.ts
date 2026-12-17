@@ -12,7 +12,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 const DISMISS_KEY = 'ehparkleh:install-dismissed'
 
-function isStandalone(): boolean {
+export function isStandalone(): boolean {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
     // iOS Safari exposes its own standalone flag.
@@ -20,7 +20,7 @@ function isStandalone(): boolean {
   )
 }
 
-function isIOS(): boolean {
+export function isIOS(): boolean {
   const ua = window.navigator.userAgent
   const iPhoneiPad = /iphone|ipad|ipod/i.test(ua)
   // iPadOS 13+ masquerades as macOS; detect it via touch support.

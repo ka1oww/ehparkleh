@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   alternativeCandidates,
   applyCheck,
+  applyPushRecord,
   checkTrip,
   directionsHref,
   dismissWarning,
@@ -129,11 +130,24 @@ describe('the one warning', () => {
     expect(applyCheck(trip(), lowNoForecast).warned).toBe(false)
   })
 
-  it('is not raised for an amber outlook, or with nowhere to offer', () => {
-    expect(applyCheck(trip(), check(8, alt)).warning).toBeNull()
-    const noAlt = applyCheck(trip(), check(2, null))
-    expect(noAlt.warning).toBeNull()
-    expect(noAlt.warned).toBe(false)
+  it('is not raised for an amber outlook', () => {
+    const t = applyCheck(trip(), check(8, alt))
+    expect(t.warning).toBeNull()
+    expect(t.crowded).toBe(false)
+    expect(t.warned).toBe(false)
+  })
+
+  it('is a heads-up when nearly full with nowhere better to offer, once', () => {
+    let t = applyCheck(trip(), check(2, null))
+    expect(t.warning).toBeNull()
+    expect(t.crowded).toBe(true)
+    expect(t.warned).toBe(true)
+    // It is the trip's one warning: an alternative turning up later is not offered.
+    t = applyCheck(t, check(2, alt))
+    expect(t.warning).toBeNull()
+    // It is taken down if the forecast recovers, and put away by Keep going.
+    expect(applyCheck(t, check(25)).crowded).toBe(false)
+    expect(dismissWarning(t).crowded).toBe(false)
   })
 
   it('comes once per trip: after it is put away, later checks raise no other', () => {
@@ -160,6 +174,49 @@ describe('the one warning', () => {
     expect(t.warning).toBeNull()
     t = applyCheck(t, check(2, alt))
     expect(t.warning).toBeNull()
+  })
+})
+
+describe('applyPushRecord', () => {
+  const record = (over: Partial<Parameters<typeof applyPushRecord>[1]> = {}) => ({
+    trip: '',
+    kind: 'switch' as const,
+    to: alt,
+    nav: 'gmaps' as const,
+    tapped: false,
+    ...over,
+  })
+
+  it('takes a tapped switch, once', () => {
+    const t = trip()
+    const switched = applyPushRecord(t, record({ trip: t.id, tapped: true }), NOW + MIN)
+    expect(switched.carpark.id).toBe('BE4')
+    expect(switched.warned).toBe(true)
+    expect(applyPushRecord(switched, record({ trip: t.id, tapped: true }), NOW + 2 * MIN)).toBe(switched)
+  })
+
+  it('shows an untapped offer on the panel, or nothing after Keep going', () => {
+    const t = trip()
+    const shown = applyPushRecord(t, record({ trip: t.id }), NOW)
+    expect(shown.warning).toEqual(alt)
+    expect(shown.warned).toBe(true)
+    const kept = applyPushRecord(t, record({ trip: t.id, kept: true }), NOW)
+    expect(kept.warning).toBeNull()
+    expect(kept.warned).toBe(true)
+  })
+
+  it('turns a heads-up notification into the panel heads-up', () => {
+    const t = trip()
+    const c = applyPushRecord(t, record({ trip: t.id, kind: 'crowded', to: null }), NOW)
+    expect(c.crowded).toBe(true)
+    expect(c.warned).toBe(true)
+  })
+
+  it('ignores a record for another trip, and one for a trip that already warned', () => {
+    const t = trip()
+    expect(applyPushRecord(t, record({ trip: 'someone-else' }), NOW)).toBe(t)
+    const warned = { ...t, warned: true }
+    expect(applyPushRecord(warned, record({ trip: t.id }), NOW)).toBe(warned)
   })
 })
 
@@ -316,6 +373,10 @@ describe('storage', () => {
 
   it('ignores a malformed or older record', () => {
     expect(parseTrip('not json')).toBeNull()
+    // A trip stored before web push gets an id the server accepts.
+    const legacy = parseTrip(JSON.stringify({ v: 1, carpark: place, startedAt: NOW, arrive: NOW }))
+    expect(legacy?.id).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
+    expect(legacy?.crowded).toBe(false)
     expect(parseTrip(JSON.stringify({ v: 0, carpark: place, startedAt: NOW, arrive: NOW }))).toBeNull()
     expect(parseTrip(JSON.stringify({ v: 1, carpark: { id: 'x' }, startedAt: NOW, arrive: NOW }))).toBeNull()
     expect(parseTrip(JSON.stringify({ v: 1, carpark: place, startedAt: 'now', arrive: NOW }))).toBeNull()

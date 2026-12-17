@@ -68,6 +68,9 @@ export default defineConfig({
         // saved-results path labels them explicitly instead of replaying an old
         // response that hides an upstream failure or claims stale data is live.
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // Trip mode's web push: shows the one warning and handles its tap,
+        // even while the app is closed (public/push-sw.js).
+        importScripts: ['push-sw.js'],
         navigateFallback: 'index.html',
         runtimeCaching: [
           {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, lazy, Suspense, type MouseEvent } from 'react'
 import { ChevronDown, Coffee, AlertCircle, ArrowRight, ArrowLeft, WifiOff, Loader2, Star, X } from 'lucide-react'
 import { getCurrentPosition } from './geo'
 import { isPlaceSearchDown, PLACE_SEARCH_DOWN_MESSAGE } from './placeSearch'
@@ -25,6 +25,7 @@ import { compareBestBet } from './bestBet'
 import { estimateArrival } from './arrival'
 import { fetchForecasts, type ForecastRequest } from './forecast'
 import { TripPanel } from '@/components/TripPanel'
+import { TripPushSheet, type FirstGoCard } from '@/components/TripPushSheet'
 import { useTrip } from './useTrip'
 import type { NavApp } from './trip'
 import {
@@ -360,6 +361,9 @@ export default function App() {
   const { recents, add: addRecent, clear: clearRecents } = useRecentSearches()
   const tripControls = useTrip(API_BASE)
   const { trip, start: startTrip } = tripControls
+  const takeFirstGoPrompt = tripControls.push.takeFirstGoPrompt
+  // The first Go's one-time card (web push), shown over the started trip.
+  const [firstGoCard, setFirstGoCard] = useState<FirstGoCard | null>(null)
   const [online, setOnline] = useState(() => navigator.onLine)
   const feedFreshness = useMemo(
     () =>
@@ -1004,9 +1008,17 @@ export default function App() {
     dataAsOfRef.current = dataAsOf
   }, [allParking, dataAsOf])
   const handleGo = useCallback(
-    (id: string, nav: NavApp) => {
-      const entry = allParkingRef.current.find((e) => e.id === id)
+    (id: string, nav: NavApp, e?: MouseEvent<HTMLAnchorElement>) => {
+      const entry = allParkingRef.current.find((c) => c.id === id)
       if (!entry) return
+      const title = entry.source === 'osm' ? entry.name : entry.address
+      // The first Go ever asks about warnings in Maps before the directions
+      // open; the card opens them itself once the driver has answered.
+      const prompt = e ? takeFirstGoPrompt() : null
+      if (prompt && e) {
+        e.preventDefault()
+        setFirstGoCard({ kind: prompt, href: e.currentTarget.href, title })
+      }
       const from = userLocationRef.current
       const distanceM = from ? metresBetween(from.lat, from.lon, entry.lat, entry.lon) : entry.distance_m
       const seenAt = dataAsOfRef.current
@@ -1014,7 +1026,7 @@ export default function App() {
       startTrip({
         carpark: {
           id: entry.id,
-          title: entry.source === 'osm' ? entry.name : entry.address,
+          title,
           lat: entry.lat,
           lon: entry.lon,
         },
@@ -1034,7 +1046,7 @@ export default function App() {
               },
       })
     },
-    [startTrip],
+    [startTrip, takeFirstGoPrompt],
   )
 
   const handleToggleSaved = useCallback(
@@ -1197,8 +1209,19 @@ export default function App() {
         onEnd={tripControls.end}
         onSwitch={tripControls.switchToOffer}
         onDismiss={tripControls.dismissOffer}
+        push={{
+          status: tripControls.push.status,
+          onEnable: () => void tripControls.push.enable(),
+          directionsPrompt: tripControls.push.directionsPrompt,
+          onDirections: tripControls.push.clearDirectionsPrompt,
+        }}
         variant={variant}
       />
+    )
+
+  const renderFirstGoCard = () =>
+    firstGoCard && (
+      <TripPushSheet card={firstGoCard} onEnable={tripControls.push.enable} onClose={() => setFirstGoCard(null)} />
     )
 
   // What is nearby: the loading board, the offline board, the empty states and
@@ -1354,6 +1377,7 @@ export default function App() {
     return (
       <>
         {booting && <SplashScreen />}
+        {renderFirstGoCard()}
         <div ref={shellRef} className="mobile-shell relative overflow-hidden bg-background">
           {/* The results screen has no visible title bar any more: the pill
               is the header. The name stays for screen readers. */}
@@ -1592,6 +1616,7 @@ export default function App() {
     return (
       <>
         {booting && <SplashScreen />}
+        {renderFirstGoCard()}
         <div className="flex h-full flex-col bg-background">
           <header className="z-20 shrink-0 bg-brand-bar text-brand-bar-foreground shadow-md">
             {renderHeaderContent()}
@@ -1687,6 +1712,7 @@ export default function App() {
   return (
     <>
       {booting && <SplashScreen />}
+      {renderFirstGoCard()}
       <div className="desktop-shell relative h-full overflow-hidden bg-map-bg">
         <section aria-label="Map of nearby carparks" className="absolute inset-0 isolate">
           {center ? (
