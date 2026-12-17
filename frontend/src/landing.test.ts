@@ -4,25 +4,21 @@ import robots from '../public/robots.txt?raw'
 import sitemap from '../public/sitemap.xml?raw'
 
 // Search engines index what index.html serves before any JavaScript runs.
-// These checks pin the crawlable surface: the About copy and the JSON-LD
-// must live in the static HTML, not be rendered by React into #root.
+// These checks pin the crawlable surface: the meta description, the JSON-LD
+// and the sitemap. The page shows nothing outside #root, so there is no
+// visible About copy below the app.
 describe('crawlable landing content', () => {
-  it('serves the About section as static HTML outside #root', () => {
-    const rootAt = html.indexOf('<div id="root">')
-    const aboutAt = html.indexOf('<section id="ehparkleh-about"')
-    expect(rootAt).toBeGreaterThan(-1)
-    expect(aboutAt).toBeGreaterThan(rootAt)
+  it('renders nothing visible outside #root', () => {
+    const body = html.slice(html.indexOf('<body>'), html.indexOf('</body>'))
+    expect(body).toContain('<div id="root"></div>')
+    expect(body).not.toMatch(/<(section|h1|h2|p)\b/)
+    expect(html).not.toContain('ehparkleh-about')
+  })
 
-    const about = html.slice(aboutAt, html.indexOf('</section>', aboutAt))
-    expect(about).toMatch(/<h1>EhParkLeh: find parking near you in Singapore<\/h1>/)
-    const h2s = [...about.matchAll(/<h2>(.*?)<\/h2>/g)].map((m) => m[1])
-    expect(h2s).toEqual([
-      'Live carpark availability',
-      'HDB, mall, street, and private parking',
-      'Rates and free Sunday parking',
-      'EV charging',
-      'What EhParkLeh does not do',
-    ])
+  it('keeps the meta description', () => {
+    expect(html).toContain(
+      '<meta name="description" content="Find parking near you in Singapore, right now." />',
+    )
   })
 
   it('embeds valid schema.org JSON-LD for the app', () => {

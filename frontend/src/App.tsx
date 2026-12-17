@@ -1136,8 +1136,7 @@ export default function App() {
   // Bring an opened card into view, whichever way it was opened. On a phone it
   // goes to the top of the sheet; in the desktop rail it moves only if a pin
   // tap opened a card that is out of sight. Only the list itself scrolls:
-  // scrollIntoView would also scroll the page, and the crawlable landing copy
-  // sits below the app.
+  // scrollIntoView would also scroll every scrollable ancestor.
   useEffect(() => {
     const list = mobileResults ? sheetScrollRef.current : isMobile ? null : railScrollRef.current
     if (!selected || !list) return
