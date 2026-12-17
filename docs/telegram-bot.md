@@ -53,7 +53,7 @@ Live location sent without tapping Warn me on the way first gets "Pick a car par
 
 ## Security
 
-- **The token** is read from `TELEGRAM_BOT_TOKEN` in the environment and nowhere else. It is part of every Bot API address, so the API client logs the method name only. A value that is not shaped like a token leaves the bot off, and the log says `reason=token_format` without echoing it.
+- **The token** is read from `TELEGRAM_BOT_TOKEN` in the environment and nowhere else. It is part of every Bot API address, so the API client logs the method name only, and a log filter on the `httpx` and `httpcore` loggers replaces `/bot<token>` in any request line with `/bot<redacted>`. A value that is not shaped like a token leaves the bot off, and the log says `reason=token_format` without echoing it.
 - **The webhook** answers 404 while the bot is off. Otherwise it reads a call only when Telegram's `X-Telegram-Bot-Api-Secret-Token` header matches, compared in constant time, and answers 403 to anything else. The secret is made from the token (an HMAC), so there is no second value to set, and a new token gives a new secret.
 - **Registration** is automatic. At start-up the backend calls `setWebhook` with `RENDER_EXTERNAL_URL` + `/api/telegram/webhook` and the secret, for messages, edited messages (live location) and button taps only, then sets the command list. It runs again on every start, which is harmless. Without `RENDER_EXTERNAL_URL` (a local run) it skips this and logs `telegram webhook result=skipped`.
 - The bot talks to `api.telegram.org` only, through the backend's shared HTTP client.
