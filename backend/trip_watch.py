@@ -49,6 +49,7 @@ CHECK_INTERVAL_SECONDS = 60.0
 # Bounds on what a phone may register, so the store cannot be used to fill
 # memory or to make the server post to arbitrary hosts.
 MAX_TRIPS = 2000
+MAX_TRIPS_PER_CLIENT = 3
 MAX_TITLE_CHARS = 120
 TRIP_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 # Push services the browsers that support Web Push use. The server only ever
@@ -96,6 +97,8 @@ class WatchedTrip:
     nav: NavApp
     # Expected arrival, epoch seconds.
     arrive: float
+    # Who registered it (client IP), so one client cannot fill the store.
+    client: str = ""
 
     @property
     def ends_at(self) -> float:
@@ -124,6 +127,7 @@ class TripStore:
     # handing the same trip back cannot make it warn twice.
     warned_until: dict[str, float] = field(default_factory=dict)
     max_trips: int = MAX_TRIPS
+    max_per_client: int = MAX_TRIPS_PER_CLIENT
 
     def put(self, trip: WatchedTrip, now: float) -> bool:
         """Watch ``trip``, replacing any trip with the same id.
@@ -143,6 +147,10 @@ class TripStore:
             return False
         if trip.id not in self.trips and len(self.trips) >= self.max_trips:
             raise TripRejected("Too many trips are being watched right now.")
+        if trip.client and sum(
+            1 for t in self.trips.values() if t.client == trip.client and t.id != trip.id
+        ) >= self.max_per_client:
+            raise TripRejected("Too many trips from this connection.")
         self.trips[trip.id] = trip
         return True
 

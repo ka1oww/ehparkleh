@@ -16,13 +16,14 @@ NOW = 1_800_000_000.0
 APPLE = {"endpoint": "https://web.push.apple.com/QGuQyavXutnMH", "keys": {"p256dh": "BPk", "auth": "a1"}}
 
 
-def make_trip(trip_id="trip-0001", arrive_in=30 * 60, subscription=None):
+def make_trip(trip_id="trip-0001", arrive_in=30 * 60, subscription=None, client=""):
     return tw.WatchedTrip(
         id=trip_id,
         subscription=dict(subscription or APPLE),
         carpark=tw.Place(id="BE1", title="BLK 246-256 BISHAN STREET 22", lat=1.36, lon=103.85),
         nav="gmaps",
         arrive=NOW + arrive_in,
+        client=client,
     )
 
 
@@ -271,9 +272,37 @@ def test_the_store_is_bounded():
     assert store.put(make_trip("trip-0002"), NOW)
 
 
+def test_one_client_holds_only_a_few_trips():
+    store = tw.TripStore(max_per_client=3)
+    for i in range(3):
+        store.put(make_trip(f"trip-000{i}", client="1.2.3.4"), NOW)
+    with pytest.raises(tw.TripRejected):
+        store.put(make_trip("trip-0009", client="1.2.3.4"), NOW)
+    assert store.put(make_trip("trip-0001", client="1.2.3.4"), NOW)
+    assert store.put(make_trip("trip-0009", client="5.6.7.8"), NOW)
+
+
+def test_a_full_store_makes_room_by_dropping_expired_trips():
+    store = tw.TripStore(max_trips=2)
+    store.put(make_trip("trip-0001", arrive_in=60), NOW)
+    store.put(make_trip("trip-0002"), NOW)
+    later = NOW + 60 + tw.TRIP_GRACE_SECONDS + 1
+    fresh = make_trip("trip-0003", arrive_in=30 * 60)
+    fresh.arrive = later + 1800
+    assert store.put(fresh, later)
+    assert set(store.trips) == {"trip-0002", "trip-0003"}
+
+
 # ---------------------------------------------------------------------------
 # The endpoints
 # ---------------------------------------------------------------------------
+def fake_request(forwarded=None, host="9.9.9.9"):
+    from fastapi import Request
+
+    headers = [(b"x-forwarded-for", forwarded.encode())] if forwarded else []
+    return Request({"type": "http", "headers": headers, "client": (host, 1234)})
+
+
 @pytest.fixture
 def push_configured(monkeypatch):
     monkeypatch.setenv("VAPID_PUBLIC_KEY", "BPublicKeyForTests")
@@ -303,7 +332,7 @@ async def test_put_then_delete_a_trip(push_configured):
     body = main.TripWatchIn(
         subscription=APPLE, carpark="BE1", arrive=int((main.time.time() + 1800) * 1000), nav="waze"
     )
-    answer = await main.put_trip_watch("trip-0001", body)
+    answer = await main.put_trip_watch("trip-0001", body, fake_request())
     assert answer.watching is True
     stored = main._trip_store.trips["trip-0001"]
     # The carpark's name and place come from the dataset, not from the phone.
@@ -317,11 +346,11 @@ async def test_put_refuses_an_unknown_carpark_and_a_foreign_push_host(push_confi
 
     arrive = int((main.time.time() + 1800) * 1000)
     with pytest.raises(HTTPException) as exc:
-        await main.put_trip_watch("trip-0001", main.TripWatchIn(subscription=APPLE, carpark="NOPE", arrive=arrive))
+        await main.put_trip_watch("trip-0001", main.TripWatchIn(subscription=APPLE, carpark="NOPE", arrive=arrive), fake_request())
     assert exc.value.status_code == 404
     evil = {"endpoint": "https://evil.example.com/x", "keys": {"p256dh": "a", "auth": "b"}}
     with pytest.raises(HTTPException) as exc:
-        await main.put_trip_watch("trip-0001", main.TripWatchIn(subscription=evil, carpark="BE1", arrive=arrive))
+        await main.put_trip_watch("trip-0001", main.TripWatchIn(subscription=evil, carpark="BE1", arrive=arrive), fake_request())
     assert exc.value.status_code == 422
 
 
@@ -342,3 +371,24 @@ async def test_nearby_refuses_old_live_counts(monkeypatch):
     old = main.time.monotonic() - main.TRIP_WATCH_MAX_DATA_AGE_SECONDS - 1
     monkeypatch.setattr(main, "_avail_cache", {"data": {}, "fetched_at": old})
     assert await main._trip_watch_nearby(1.36, 103.85, 500) is None
+
+
+async def test_endpoint_caps_trips_per_forwarded_client(push_configured):
+    from fastapi import HTTPException
+
+    arrive = int((main.time.time() + 1800) * 1000)
+
+    def body():
+        return main.TripWatchIn(subscription=APPLE, carpark="BE1", arrive=arrive)
+
+    for i in range(3):
+        await main.put_trip_watch(f"trip-000{i}", body(), fake_request("1.1.1.1, 10.0.0.1"))
+    with pytest.raises(HTTPException) as exc:
+        await main.put_trip_watch("trip-0009", body(), fake_request("1.1.1.1, 10.0.0.2"))
+    assert exc.value.status_code == 422
+    assert (await main.put_trip_watch("trip-0001", body(), fake_request("1.1.1.1"))).watching is True
+    await main.put_trip_watch("trip-0008", body(), fake_request("2.2.2.2"))
+    for i in range(3):
+        await main.put_trip_watch(f"trip-010{i}", body(), fake_request(host="7.7.7.7"))
+    with pytest.raises(HTTPException):
+        await main.put_trip_watch("trip-0109", body(), fake_request(host="7.7.7.7"))

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import FastAPI, Query, HTTPException, Response
+from fastapi import FastAPI, Query, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Optional, Literal
@@ -2230,8 +2230,15 @@ async def get_push_key(response: Response):
     return PushKeyOut(public_key=config.public_key)
 
 
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    if forwarded:
+        return forwarded
+    return request.client.host if request.client else ""
+
+
 @app.put("/api/trips/{trip_id}", response_model=TripWatchOut)
-async def put_trip_watch(trip_id: str, body: TripWatchIn):
+async def put_trip_watch(trip_id: str, body: TripWatchIn, request: Request):
     """Watch a trip: start one, or hand one back after the server restarted.
 
     ``watching`` is false for a trip that has already sent its warning.
@@ -2251,6 +2258,7 @@ async def put_trip_watch(trip_id: str, body: TripWatchIn):
         ),
         nav=body.nav,
         arrive=body.arrive / 1000,
+        client=_client_ip(request),
     )
     try:
         watching = _trip_store.put(trip, time.time())
