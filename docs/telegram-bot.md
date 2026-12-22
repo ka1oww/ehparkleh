@@ -1,6 +1,6 @@
 # The Telegram bot
 
-EhParkLeh can be asked in Telegram. A driver sends the bot a place, a postcode or a pin and gets the best 3 car parks near it, one line each. Tapping one shows its details. "Warn me on the way" plus Telegram's live location gives the same one early warning as Trip mode. The code is [`backend/telegram_bot.py`](../backend/telegram_bot.py), and the backend serves it at `POST /api/telegram/webhook`. Turning it on is in the README, "Turn on the Telegram bot".
+EhParkLeh can be asked in Telegram. A driver sends the bot a place, a postcode, a pin, a Google Maps link or a voice note and gets the best 3 car parks near it, one line each. Tapping one shows its details. "Warn me on the way" plus Telegram's live location gives the same one early warning as Trip mode. The code is [`backend/telegram_bot.py`](../backend/telegram_bot.py), and the backend serves it at `POST /api/telegram/webhook`. Turning it on is in the README, "Turn on the Telegram bot".
 
 ## What a driver can send
 
