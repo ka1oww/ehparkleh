@@ -9,12 +9,12 @@ EhParkLeh can be asked in Telegram. A driver sends the bot a place, a postcode o
 | A place, such as `Junction 8` or `any carpark near bishan pls` | Searches OneMap, as the website does. Chat words such as "carpark", "parking" and "pls" are dropped and the search runs again. If that finds nothing, the bot matches the car parks' own names, so `jnction8` lands on Junction 8. It does not say it guessed. Two close names far apart get two buttons to pick from. |
 | A postcode, `570246` or `S570246` | Searches that postcode. A postcode is never guessed at. |
 | A pin, with 📎 then Location | Searches right there. A pin outside Singapore is refused. |
-| A voice note | "I can't hear voice notes. Type a place or send a pin." |
+| A voice note, up to 20 seconds | Turns it into words and searches them exactly as if they were typed. See [Voice notes](#voice-notes). While voice notes are off: "I can't hear voice notes. Type a place or send a pin." |
 | `/start`, `/help`, `/end` | A hello, how to ask, and ending a watched trip. |
 
 When nothing matches: "Can't find that. Try a postcode or a pin 📍". When OneMap is down, a car park's own name still works, and anything else gets "Place search is down right now. Send a pin instead 📍".
 
-A chat may ask 30 times a minute. Groups are ignored: the bot answers private chats only.
+A chat may ask 30 times a minute, voice notes included. Groups are ignored: the bot answers private chats only.
 
 ## The reply
 
@@ -36,6 +36,32 @@ Lots free now. Dot is for 6.40pm.
 
 Every button edits the same message, so the chat does not fill up. Each button carries its own search (the spot, the filter and the page) in its callback data, so the server keeps nothing between messages.
 
+## Voice notes
+
+The bot downloads the clip from Telegram, sends it to OpenAI's Whisper model on Cloudflare Workers AI (`@cf/openai/whisper-large-v3-turbo`), and passes the words to the same search as a typed place. The code is [`backend/voice_notes.py`](../backend/voice_notes.py). It is on when `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` are both set (README, "Turn on voice notes").
+
+**Voice clips leave the bot.** Each clip goes to Cloudflare, an outside service, and `/help` says so. Cloudflare [says](https://developers.cloudflare.com/workers-ai/platform/data-usage/) it does not keep the audio or the words once the request is done, apart from safety and legal exceptions, and does not train on them. No chat id or name goes with the clip. The bot holds the clip in memory only and drops it once the words are back.
+
+The reply opens with the words heard, so a wrong hearing shows at once:
+
+```
+🎤 Junction 8
+🅿️ Near Junction 8
+...
+```
+
+| When | The bot says |
+|---|---|
+| Nothing was heard | "I didn't catch that. Type a place or send a pin 📍" |
+| Nothing matches | The words heard, then "Can't find that. Type the place or send a pin 📍" |
+| The clip is over 20 seconds or 300 KB (refused before it is downloaded) | "That's too long. Keep it under 20 seconds, or type a place." |
+| Cloudflare or the download fails, takes over 25 seconds, or the day's allowance is used up | "I can't hear voice notes right now. Type a place or send a pin 📍" |
+
+- **Cost**: free. Cloudflare gives [10,000 neurons a day](https://developers.cloudflare.com/workers-ai/platform/pricing/), reset at 8am Singapore time, and this model uses 46.63 a minute of audio, so about 214 minutes a day. Anything else using Workers AI on the same account shares that. On Cloudflare's free plan, calls past the allowance fail and are not billed. The bot also stops itself at 200 notes a day, which fits the allowance even if each note counted as a full minute. That count is in memory, so a restart clears it.
+- **Language**: Whisper is told to expect English, because place names are searched in English.
+- **Format**: Telegram's OGG/Opus clip is sent as it is. Cloudflare's docs do not list the formats it takes.
+- Music files and video messages are not sent to Cloudflare.
+
 ## Warn me on the way
 
 1. **Warn me on the way** asks for live location: "Share your live location and I'll warn you if it fills up." with the steps, Google Maps and Waze, and Cancel. The ask lapses after 15 minutes.
@@ -47,16 +73,16 @@ Live location sent without tapping Warn me on the way first gets "Pick a car par
 
 ## What it keeps, and the logs
 
-- Between searches: nothing.
+- Between searches: nothing. A voice clip and its words are dropped once answered.
 - For a trip: the chat, the car park, the latest position and the arrival estimate, in memory only, until the trip ends. A restart forgets them. At most 2,000 trips at once.
-- The logs say what kind of message came in (`kind=place`, `kind=pin`), when a trip warned or ended, and when a Telegram call failed. They never hold the place typed, a position, a name, a chat id or the token.
+- The logs say what kind of message came in (`kind=place`, `kind=pin`), when a trip warned or ended, and when a Telegram call failed. They never hold the place typed, the words heard, audio, a position, a name, a chat id, a file address or a key.
 
 ## Security
 
-- **The token** is read from `TELEGRAM_BOT_TOKEN` in the environment and nowhere else. It is part of every Bot API address, so the API client logs the method name only, and a log filter on the `httpx` and `httpcore` loggers replaces `/bot<token>` in any request line with `/bot<redacted>`. A value that is not shaped like a token leaves the bot off, and the log says `reason=token_format` without echoing it.
+- **The token** is read from `TELEGRAM_BOT_TOKEN` in the environment and nowhere else. It is part of every Bot API address, so the API client logs the method name only, and a log filter on the `httpx` and `httpcore` loggers replaces `/bot<token>` in any request line with `/bot<redacted>`, and the whole of a file address after `/file/` with `bot<redacted>`. The Cloudflare account id is redacted the same way. A value that is not shaped like a token leaves the bot off, and the log says `reason=token_format` without echoing it.
 - **The webhook** answers 404 while the bot is off. Otherwise it reads a call only when Telegram's `X-Telegram-Bot-Api-Secret-Token` header matches, compared in constant time, and answers 403 to anything else. The secret is made from the token (an HMAC), so there is no second value to set, and a new token gives a new secret.
 - **Registration** is automatic. At start-up the backend calls `setWebhook` with `RENDER_EXTERNAL_URL` + `/api/telegram/webhook` and the secret, for messages, edited messages (live location) and button taps only, then sets the command list. It runs again on every start, which is harmless. Without `RENDER_EXTERNAL_URL` (a local run) it skips this and logs `telegram webhook result=skipped`.
-- The bot talks to `api.telegram.org` only, through the backend's shared HTTP client.
+- The bot talks to `api.telegram.org`, and to `api.cloudflare.com` for voice notes only, through the backend's shared HTTP client.
 
 ## On Render's free tier
 
@@ -64,5 +90,5 @@ The free server sleeps when idle. The keep-warm job pings it every 4 minutes, so
 
 ## Not built
 
-- **Voice notes.** Possible with a free speech-to-text tier (Cloudflare Workers AI or Groq Whisper) and one more Render key, which sends the clip to that service. Queued as a follow-up.
+- Spoken replies.
 - WhatsApp needs a phone number of its own, so it is not planned.

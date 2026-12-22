@@ -45,3 +45,9 @@ services:
       # own webhook at start-up from RENDER_EXTERNAL_URL, which Render sets.
       - key: TELEGRAM_BOT_TOKEN
         sync: false
+      # Voice notes for the bot, heard by Cloudflare Workers AI (README, "Turn
+      # on voice notes"). Without both, voice notes are off.
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false

@@ -5,7 +5,8 @@ parks near it, one line each. Tapping one shows its details (price, how fresh
 the count is, the forecast, Google Maps and Waze). "Warn me on the way" plus
 Telegram's live location starts a watched trip: the same rule as Trip mode
 (trip_watch.py) sends at most one warning, and the trip ends on arrival, when
-sharing stops, on /end, or after 2 hours. See docs/telegram-bot.md.
+sharing stops, on /end, or after 2 hours. A voice note is turned into words
+(voice_notes.py) and searched as if typed. See docs/telegram-bot.md.
 
 Telegram posts every update to /api/telegram/webhook (main.py), which checks
 Telegram's secret header before anything else. The bot token is read from the
@@ -15,8 +16,9 @@ secret is derived from the token, so there is no second secret to set.
 
 What the bot keeps: nothing between searches (each button carries its own
 search), and for a trip only the chat, the car park, the latest position and
-the arrival estimate, in memory, until the trip ends. The logs hold counts
-only: no places, positions, names or chat ids.
+the arrival estimate, in memory, until the trip ends. A voice clip is held in
+memory until its words are back. The logs hold counts only: no places,
+positions, names, chat ids, audio or words heard.
 
 The search, live counts, forecasts and the Telegram API are passed in, so the
 parsing, the replies and the trip lifecycle are tested without the network
@@ -39,6 +41,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable, Literal, Optional
 
 import trip_watch
+from voice_notes import VoiceDown
 
 logger = logging.getLogger("ehparkleh.telegram")
 
@@ -91,6 +94,14 @@ MAX_QUIET = 5000
 RATE_LIMIT = 30
 RATE_WINDOW_SECONDS = 60.0
 
+# Voice notes: long enough to say a place. Telegram's clips run well under
+# 10 KB a second, so the size cap only stops something odd.
+VOICE_MAX_SECONDS = 20
+VOICE_MAX_BYTES = 300_000
+# Downloading and hearing a clip together may take this long.
+VOICE_TIMEOUT_SECONDS = 25.0
+HEARD_MARK = "🎤"
+
 Filter = Literal["a", "h", "m", "s"]
 FILTER_LABEL = {"h": "HDB", "m": "Malls", "s": "Free Sun"}
 FILTER_QUERY: dict[str, dict] = {
@@ -108,6 +119,11 @@ TEXT_HELP = (
 )
 TEXT_NOT_FOUND = "Can't find that. Try a postcode or a pin 📍"
 TEXT_VOICE = "I can't hear voice notes. Type a place or send a pin."
+TEXT_HELP_VOICE = f"\nOr send a voice note, up to {VOICE_MAX_SECONDS} seconds. Cloudflare turns the clip into words."
+TEXT_VOICE_LONG = f"That's too long. Keep it under {VOICE_MAX_SECONDS} seconds, or type a place."
+TEXT_VOICE_EMPTY = "I didn't catch that. Type a place or send a pin 📍"
+TEXT_VOICE_NOT_FOUND = "Can't find that. Type the place or send a pin 📍"
+TEXT_VOICE_DOWN = "I can't hear voice notes right now. Type a place or send a pin 📍"
 TEXT_OTHER = "Send a place, a postcode or a pin 📍"
 TEXT_SEARCH_DOWN = "Place search is down right now. Send a pin instead 📍"
 TEXT_COUNTS_DOWN = "Live counts are loading. Try again in a moment."
@@ -146,6 +162,10 @@ class Incoming:
     lon: float = 0.0
     # Live location only: how long it is shared for, seconds (None once it stops).
     live_period: Optional[int] = None
+    # Voice notes only.
+    file_id: str = ""
+    seconds: int = 0
+    size: int = 0
 
 
 _POSTCODE_RE = re.compile(r"^\s*(?:s(?:ingapore)?\s*\(?)?(\d{6})\)?\s*$", re.IGNORECASE)
@@ -164,7 +184,16 @@ def parse_message(message: dict) -> Incoming:
         if isinstance(period, int) and period > 0:
             return Incoming("live", lat=lat, lon=lon, live_period=period)
         return Incoming("pin", lat=lat, lon=lon)
-    if any(k in message for k in ("voice", "audio", "video_note")):
+    voice = message.get("voice")
+    if isinstance(voice, dict):
+        seconds, size = voice.get("duration"), voice.get("file_size")
+        return Incoming(
+            "voice",
+            file_id=str(voice.get("file_id") or ""),
+            seconds=seconds if isinstance(seconds, int) else 0,
+            size=size if isinstance(size, int) else 0,
+        )
+    if any(k in message for k in ("audio", "video_note")):
         return Incoming("voice")
     text = message.get("text")
     if not isinstance(text, str) or not text.strip():
@@ -177,6 +206,20 @@ def parse_message(message: dict) -> Incoming:
             return Incoming(name)  # type: ignore[arg-type]
         return Incoming("help")
     postcode = _POSTCODE_RE.match(text)
+    if postcode:
+        return Incoming("postcode", text=postcode.group(1))
+    return Incoming("place", text=text)
+
+
+def parse_heard(words: str) -> Optional[Incoming]:
+    """What a voice note said, read as typed text. None when it said nothing.
+
+    Whisper writes sentences: "Junction 8." and a postcode as "57 02 46".
+    """
+    text = " ".join(words.split()).strip(" .,!?\"'")[:MAX_TEXT_CHARS]
+    if not re.search(r"\w", text):
+        return None
+    postcode = _POSTCODE_RE.match(re.sub(r"[\s.,-]", "", text))
     if postcode:
         return Incoming("postcode", text=postcode.group(1))
     return Incoming("place", text=text)
@@ -423,6 +466,8 @@ Forecasts = Callable[[list[str], float], Awaitable[dict[str, int]]]
 CountAge = Callable[[dict], Optional[float]]
 CardAt = Callable[[str], Optional[tuple[float, float]]]
 Api = Callable[[str, dict], Awaitable[Optional[dict]]]
+FetchFile = Callable[[str, int], Awaitable[Optional[bytes]]]  # (file_id, max_bytes)
+Transcribe = Callable[[bytes], Awaitable[str]]  # raises VoiceDown
 
 
 class PlaceSearchDown(Exception):
@@ -445,9 +490,14 @@ class Bot:
         card_at: CardAt,
         names: NameIndex,
         watch_nearby: trip_watch.Nearby,
+        fetch_file: Optional[FetchFile] = None,
+        transcribe: Optional[Transcribe] = None,
         clock_fn: Callable[[], float] = time.time,
     ):
         self.api = api
+        self.fetch_file = fetch_file
+        # None while voice notes are off.
+        self.transcribe = transcribe
         self.find_place = find_place
         self.nearby = nearby
         self.forecasts = forecasts
@@ -503,14 +553,14 @@ class Bot:
         if incoming.kind == "start":
             await self.say(chat_id, TEXT_START)
         elif incoming.kind == "help":
-            await self.say(chat_id, TEXT_HELP)
+            await self.say(chat_id, TEXT_HELP + (TEXT_HELP_VOICE if self.transcribe else ""))
         elif incoming.kind == "end":
             trip = self.trips.pop(chat_id, None)
             if trip and trip.live_message_id is not None:
                 self._quiet(chat_id, trip.live_message_id, trip.live_until)
             await self.say(chat_id, "Trip over." if trip else "No trip running.")
         elif incoming.kind == "voice":
-            await self.say(chat_id, TEXT_VOICE)
+            await self.on_voice(chat_id, incoming)
         elif incoming.kind == "other":
             await self.say(chat_id, TEXT_OTHER)
         elif incoming.kind == "live":
@@ -538,20 +588,54 @@ class Bot:
         return True
 
     # -- searching ----------------------------------------------------------
-    async def on_text(self, chat_id: int, incoming: Incoming) -> None:
+    async def on_voice(self, chat_id: int, incoming: Incoming) -> None:
+        """Turn a voice note into words and search them as if they were typed."""
+        if self.transcribe is None or self.fetch_file is None:
+            await self.say(chat_id, TEXT_VOICE)
+            return
+        if not self._allow(chat_id):
+            return
+        if not incoming.file_id:  # a music file or a video message
+            await self.say(chat_id, TEXT_OTHER)
+            return
+        if incoming.seconds > VOICE_MAX_SECONDS or incoming.size > VOICE_MAX_BYTES:
+            await self.say(chat_id, TEXT_VOICE_LONG)
+            return
+        try:
+            words = await asyncio.wait_for(self._hear(incoming.file_id), VOICE_TIMEOUT_SECONDS)
+        except (VoiceDown, asyncio.TimeoutError) as exc:
+            logger.warning("telegram voice result=failed error_type=%s", type(exc).__name__)
+            await self.say(chat_id, TEXT_VOICE_DOWN)
+            return
+        said = parse_heard(words)
+        logger.info("telegram voice result=%s", "heard" if said else "empty")
+        if said is None:
+            await self.say(chat_id, TEXT_VOICE_EMPTY)
+            return
+        heard = f"{HEARD_MARK} <i>{html.escape(said.text)}</i>\n"
+        await self.on_text(chat_id, said, heard)
+
+    async def _hear(self, file_id: str) -> str:
+        audio = await self.fetch_file(file_id, VOICE_MAX_BYTES)  # type: ignore[misc]
+        if not audio:
+            raise VoiceDown()
+        return await self.transcribe(audio)  # type: ignore[misc]
+
+    async def on_text(self, chat_id: int, incoming: Incoming, heard: str = "") -> None:
+        """Answer a place or a postcode. ``heard`` is the line a voice note's reply opens with."""
         try:
             spot = await self.locate(incoming)
         except PlaceSearchDown:
-            await self.say(chat_id, TEXT_SEARCH_DOWN)
+            await self.say(chat_id, heard + TEXT_SEARCH_DOWN)
             return
         if isinstance(spot, Guess):
             if spot.choices:
                 rows = [[button(c.title, list_data(c.lat, c.lon, "a", 0, c.title))] for c in spot.choices]
-                await self.say(chat_id, "Did you mean:", keyboard(rows))
+                await self.say(chat_id, heard + "Did you mean:", keyboard(rows))
                 return
-            await self.say(chat_id, TEXT_NOT_FOUND)
+            await self.say(chat_id, heard + TEXT_VOICE_NOT_FOUND if heard else TEXT_NOT_FOUND)
             return
-        await self.send_list(chat_id, spot)
+        await self.send_list(chat_id, spot, heard)
 
     async def locate(self, incoming: Incoming) -> "Spot | Guess":
         """The place a message names. A Guess when the search found nothing.
@@ -583,13 +667,13 @@ class Bot:
             raise CountsDown()
         return best_bet(cards)[:MAX_RESULTS]
 
-    async def send_list(self, chat_id: int, spot: Spot) -> None:
+    async def send_list(self, chat_id: int, spot: Spot, heard: str = "") -> None:
         try:
             text, markup = await self.render_list(spot, "a", 0)
         except CountsDown:
-            await self.say(chat_id, TEXT_COUNTS_DOWN)
+            await self.say(chat_id, heard + TEXT_COUNTS_DOWN)
             return
-        await self.say(chat_id, text, markup)
+        await self.say(chat_id, heard + text, markup)
 
     async def render_list(self, spot: Spot, flt: str, page: int) -> tuple[str, dict]:
         cards = await self.results(spot, flt)
@@ -927,7 +1011,12 @@ def _parse_detail(data: str) -> tuple[str, float, float, str, int]:
 
 
 def title_from_list(text: str) -> str:
-    """The place a list message is about, from its first line ('🅿️ Near Junction 8 · HDB')."""
+    """The place a list message is about, from its first line ('🅿️ Near Junction 8 · HDB').
+
+    A voice note's list opens with the words heard, so that line is skipped.
+    """
+    if text.startswith(HEARD_MARK):
+        text = text.partition("\n")[2]
     first = text.split("\n", 1)[0]
     match = re.search(r"Near (.+)$", first)
     if not match:
@@ -1046,12 +1135,15 @@ def warning_message(trip: ChatTrip, warning: trip_watch.Warning) -> tuple[str, O
 # The Bot API
 # ---------------------------------------------------------------------------
 _TOKEN_IN_URL = re.compile(r"/bot\d+:[^/\s\"']+")
+# A download address: the token, then the path of a driver's file.
+_FILE_URL = re.compile(r"/file/bot\d+:[^\s\"']+")
 
 
 class _RedactToken(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         message = record.getMessage()
         if "/bot" in message:
+            message = _FILE_URL.sub("/file/bot<redacted>", message)
             record.msg = _TOKEN_IN_URL.sub("/bot<redacted>", message)
             record.args = None
         return True
@@ -1087,6 +1179,29 @@ class TelegramApi:
             return None
         result = body.get("result")
         return result if isinstance(result, dict) else {"ok": True}
+
+    async def download(self, file_id: str, max_bytes: int) -> Optional[bytes]:
+        """A file a driver sent, in memory only. None when it fails or is over ``max_bytes``."""
+        info = await self("getFile", {"file_id": file_id})
+        client = self._client_fn()
+        path = info.get("file_path") if info else None
+        if client is None or not isinstance(path, str) or not path:
+            return None
+        data = bytearray()
+        try:
+            async with client.stream("GET", f"{API_BASE}/file/bot{self._token}/{path}", timeout=15.0) as resp:  # type: ignore[attr-defined]
+                if resp.status_code != 200:
+                    logger.warning("telegram download result=failed status=%s", resp.status_code)
+                    return None
+                async for chunk in resp.aiter_bytes():
+                    data += chunk
+                    if len(data) > max_bytes:
+                        logger.warning("telegram download result=too_big")
+                        return None
+        except Exception as exc:
+            logger.warning("telegram download result=error error_type=%s", type(exc).__name__)
+            return None
+        return bytes(data)
 
 
 async def register_webhook(api: Api, url: str, secret: str, attempts: int = 3, delay: float = 10.0) -> bool:
