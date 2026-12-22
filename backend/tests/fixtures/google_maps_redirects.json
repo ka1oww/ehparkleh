@@ -1,0 +1,14 @@
+{
+  "_note": "Where real public short links redirected on 22 Dec 2026, with tracking parameters cut.",
+  "iphone": "https://maps.google.com?q=56+Circular+Rd,+Molly+Malone's+Irish+Pub,+Singapore+049411&ftid=0x31da190bc81cca9f:0xa85074372f62d00a&hl=en-SG&gl=sg&entry=gps&g_st=it",
+  "iphone_unit": "https://maps.google.com?q=73+Ubi+Rd+1,+%2309-64+Casa+Yun,+Oxley+Bizhub+1,+Singapore+408733&ftid=0x31da1781c566212d:0xe4944fabc1a80255&entry=gps",
+  "iphone_pin": "https://maps.google.com?q=41.1581545,1.1058577&hl=en-RU&gl=ru&entry=gps&g_st=ic",
+  "iphone_johor": "https://maps.google.com?q=Arashi+Shabu-Shabu,+Lot+F10,+Aeon+Shopping+Centre,+Taman+Bukit+Indah,+81200+Johor+Bahru,+Johor+Darul+Ta'zim,+Malaysia&ftid=0x31da734bd1615059:0xd2e10ca7c47681bd&entry=gps",
+  "android_abroad": "https://www.google.com/maps/place/Sri+Aathmanatha+Swamy+Temple,+Avudaiyarkoil,+Thiruperunthurai,+Avudaiyarkoil-Mimisal+Rd,+Avudaiyarkoil,+Tamil+Nadu+614618/data=!4m2!3m1!1s0x3b003fdfeb97460d:0x50ef58fda6e2df56?utm_source=mstt_1&entry=gps&coh=192189",
+  "web": "https://www.google.com/maps/place/Prince+of+Hokkien+Mee/@1.3920339,103.6756793,11.01z/data=!4m7!3m6!1s0x31da19c103b1cef7:0xec1a4752d99a8cf9!8m2!3d1.3087217!4d103.9118061!15sCh1iZXN0?entry=tts",
+  "web_two_points": "https://www.google.com.sg/maps/place/Jimmy+Monkey/@1.301881,103.787215,17z/data=!4m13!1m7!3m6!1s0x31da1a4459d1acb5:0xd0c39f65406d08ad!2sSingapore+138643!3b1!8m2!3d1.301881!4d103.789409!3m4!1s0x31da1a4459d1acb5:0x62d198a10ef690fe!8m2!3d1.3021634!4d103.7899688?shorturl=1",
+  "web_pin": "https://www.google.com/maps/place/1%C2%B017'41.3%22N+103%C2%B046'26.4%22E/@1.2947911,103.7740084,1516m/data=!3m2!1e3!4b1!4m4!3m3!8m2!3d1.2947911!4d103.7740084?entry=tts",
+  "directions": "https://www.google.com/maps/dir/Jewel+Changi+Airport/Bras+Basah+Road,+Carlton+Hotel+Singapore,+Singapore/@1.3571262,103.9870761,17.92z/am=t/data=!4m14!4m13!1m5!1m1!1s0x31da17be147e79c3:0xb809d0f172526ac3!2m2!1d103.9897598!2d1.3602094!3e3?entry=tts",
+  "app_directions": "https://www.google.com/maps/@/data=!4m3!11m2!2s-6lHBZ186MOFuCkUFhEJL4y4RyigtA!3e3?utm_source=mstt_0",
+  "saved_list": "https://www.google.com/maps/placelists/list/4eDJkvqJ7Tzem1m8KZAK7Kn-bsSxXA?shh=CAE"
+}

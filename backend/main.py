@@ -22,6 +22,7 @@ from restricted import RestrictedDataError, load_restricted_areas
 import agent_tools
 import arrival_forecast
 import forecast_core
+import maps_links
 import telegram_bot as tg
 import voice_notes
 import trip_watch
@@ -1624,6 +1625,20 @@ def _onemap_rejected_token(resp) -> bool:
 _onemap_tokens = OneMapTokenManager()
 
 
+class _RedactPlaceSearch(logging.Filter):
+    """httpx logs each request line, and OneMap's holds the place searched for."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        if "searchVal=" in message:
+            record.msg = re.sub(r"searchVal=[^&\s\"']*", "searchVal=<redacted>", message)
+            record.args = None
+        return True
+
+
+logging.getLogger("httpx").addFilter(_RedactPlaceSearch())
+
+
 async def onemap_search(client: httpx.AsyncClient, q: str):
     """One OneMap search with the account token. A rejected token is dropped
     and the search is retried once with a fresh one. Raises OneMapUnavailable
@@ -2412,6 +2427,7 @@ def start_telegram_bot() -> tuple[Optional[tg.Bot], list[asyncio.Task]]:
         watch_nearby=_trip_watch_nearby,
         fetch_file=api.download,
         transcribe=voice_notes.from_env(lambda: _upstream_client),
+        follow_link=maps_links.Follower(lambda: _upstream_client),
     )
     logger.info("telegram voice configured=%s", bot.transcribe is not None)
     tasks = [asyncio.create_task(bot.run(), name="telegram-trips")]
