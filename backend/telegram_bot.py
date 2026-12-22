@@ -1150,7 +1150,8 @@ def freshness(age: Optional[float]) -> str:
 
 def price_line(card: dict) -> str:
     rate = card.get("rate") or {}
-    price = str(rate.get("summary")) if rate.get("known") and rate.get("summary") else "Price not published"
+    said = rate.get("summary") if rate.get("known") or rate.get("season_only") else None
+    price = str(said) if said else "Price not published"
     free = card.get("free_parking_info")
     if free and str(free).upper() != "NO":
         price += ", free Sun and PH"

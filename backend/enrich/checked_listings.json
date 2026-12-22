@@ -1,0 +1,205 @@
+[
+  {
+    "id": "GOOG_00241",
+    "name": "C12 (Surface Car Park)",
+    "same_as": "C12",
+    "why": "Pin is beside Blk 308 Clementi Ave 4, one of C12's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00272",
+    "name": "EI3",
+    "same_as": "EI3",
+    "why": "Pin is at Blk 417 Eunos Rd 5, one of EI3's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00317",
+    "name": "TP20",
+    "same_as": "TP20",
+    "why": "Pin is beside Blk 168 Lor 1 Toa Payoh, one of TP20's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00320",
+    "name": "PP3",
+    "same_as": "PP3",
+    "why": "Pin is beside Blk 136 Potong Pasir Ave 3, one of PP3's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00324",
+    "name": "M25",
+    "same_as": "M25",
+    "why": "Pin is on Circuit Rd between M25's blocks 56 and 68, and no other HDB carpark lists the blocks beside it",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00333",
+    "name": "EC2",
+    "same_as": "EC2",
+    "why": "Pin is beside Blk 14 Eunos Cres, one of EC2's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00369",
+    "name": "Ty2",
+    "same_as": "TY2",
+    "why": "Pin is at Blk 7 Toh Yi Dr, one of TY2's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00387",
+    "name": "B44",
+    "same_as": "B44",
+    "why": "OpenStreetMap also names this carpark B44, on Bedok North St 3",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00446",
+    "name": "SE19",
+    "same_as": "SE19",
+    "why": "Pin is at Blk 205 Serangoon Central, one of SE19's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00464",
+    "name": "Bbm9",
+    "same_as": "BBM9",
+    "why": "Pin is at Blk 395A Bukit Batok West Ave 5, BBM9's only block",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00476",
+    "name": "A38 Surface Car Park ( EPS by CBM)",
+    "same_as": "A38",
+    "why": "Pin is at Blk 421 Ang Mo Kio Ave 10, one of A38's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00484",
+    "name": "NT3",
+    "same_as": "NT3",
+    "why": "Pin is on Tampines North Dr 1, NT3's street, beside its site",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00518",
+    "name": "HG30",
+    "same_as": "HG30",
+    "why": "Pin is beside Blk 465, one of HG30's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00623",
+    "name": "Y4 (Surface Car Park)",
+    "same_as": "Y4",
+    "why": "Pin is at Blk 140 Yishun Ring Rd, one of Y4's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00637",
+    "name": "W182",
+    "same_as": "W182",
+    "why": "Pin is on Woodlands St 13 at Blk 183A, next to W182's Blk 182",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00650",
+    "name": "Y4 (Surface Car Park)",
+    "same_as": "Y4",
+    "why": "Pin is at Blk 132 Yishun St 11, one of Y4's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00651",
+    "name": "Y4 (Surface Car Park)",
+    "same_as": "Y4",
+    "why": "Pin is at Blk 121 Yishun St 11, one of Y4's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00668",
+    "name": "Y19 (Surface Car Park)",
+    "same_as": "Y19",
+    "why": "Pin is at Blk 289 Yishun Ave 6, one of Y19's blocks",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00442",
+    "name": "NEX Carpark",
+    "lta_rate": "Nex Mall",
+    "why": "NEX, the mall at Serangoon Central",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00161",
+    "name": "Holiday Inn Orchard Carpark",
+    "lta_rate": "Holiday Inn Singapore Orchard City Centre",
+    "why": "The same hotel, on Cavenagh Rd",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00655",
+    "name": "LHN Parking - YS-One",
+    "lta_rate": "Yishun YS-ONE",
+    "why": "YS-One, Yishun Industrial St 1",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00167",
+    "name": "Orchard Point Car Park",
+    "lta_rate": "OG Orchard Point",
+    "why": "Orchard Point is the building OG is in, 160 Orchard Rd",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00454",
+    "name": "T2 Car Park 2A",
+    "lta_rate": "Changi Airport - T1, T2, T3",
+    "why": "A public carpark of Changi Airport Terminal 2",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00455",
+    "name": "Terminal 3 - Car Park 3A",
+    "lta_rate": "Changi Airport - T1, T2, T3",
+    "why": "A public carpark of Changi Airport Terminal 3",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00456",
+    "name": "Changi Airport T3 - Car Park 3B",
+    "lta_rate": "Changi Airport - T1, T2, T3",
+    "why": "A public carpark of Changi Airport Terminal 3",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00046",
+    "name": "Telok Blangah Green Carpark 2",
+    "free": true,
+    "source": "https://www.nparks.gov.sg/visit/parks/park-detail/telok-blangah-hill-park",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00504",
+    "name": "Upper Peirce Reservoir Carpark",
+    "free": true,
+    "source": "https://www.nparks.gov.sg/visit/parks/park-detail/upper-peirce-reservoir-park",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00567",
+    "name": "Upper Seletar Reservoir Park Car Park C",
+    "free": true,
+    "source": "https://www.nparks.gov.sg/visit/parks/park-detail/upper-seletar-reservoir-park",
+    "checked": "2026-12-22"
+  },
+  {
+    "id": "GOOG_00631",
+    "name": "Kranji Park Carpark B",
+    "free": true,
+    "source": "https://www.nparks.gov.sg/visit/parks/park-detail/kranji-reservoir-park",
+    "checked": "2026-12-22"
+  }
+]

@@ -1,25 +1,25 @@
 # Enriched Carpark Dataset: Stats
 
-Generated: 2026-08-26 14:07:23
+Generated: 2026-12-22 22:44:28
 
-**Total carparks:** 3566
+**Total carparks:** 3520
 
 ## By category
 
 - HDB Estate: 2275
 - Street (URA): 742
-- Commercial/Private: 467
+- Commercial/Private: 421
 - Mall: 82
 
 ## By source (carparks tagged with each source)
 
 - hdb: 2259
-- google: 2054
-- osm: 1828
+- google: 2044
+- osm: 1823
 - ura: 742
-- lta: 125
-- onemotoring: 54
-- manual: 8
+- lta: 114
+- onemotoring: 37
+- manual: 16
 
 ## Pipeline
 
@@ -35,12 +35,15 @@ Generated: 2026-08-26 14:07:23
 - Voided business/private/restricted POIs: 18
 - Dropped standalone OSM carparks: 967
 - Voided from manual_voids.json (Google junk/condos + flagged): 8
-- LTA rates attached: 123 (of 357 rate rows)
-- HDB/URA standard rates applied: 2815
-- Carparks flagged with EV charging: 2000 (of 2706 EV sites)
+- Google copies folded into their HDB carpark (same HDB number): 46
+- LTA rates attached: 105 (of 357 rate rows)
+- HDB/URA standard rates applied: 2818
+- Carparks flagged with EV charging: 1999 (of 2706 EV sites)
 - Carparks flagged with a self-service car wash: 433
-- OneMotoring indicative rates attached: 54
-- Hand-curated indicative rates attached: 8
+- OneMotoring indicative rates attached: 37
+- Hand-curated indicative rates attached: 12
+- Checked by hand (checked_listings.json): 7 LTA prices from 2018, 4 free
+- No price: 537, of which season parking only: 148
 
 ## Geocoding
 

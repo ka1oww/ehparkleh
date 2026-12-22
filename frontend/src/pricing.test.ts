@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { priceValue, shortPrice } from '@/pricing'
+import { noPriceText, priceValue, shortPrice } from '@/pricing'
 import type { Carpark, OsmParking, ParkingEntry, ResolvedRate } from '@/types'
 
 // A priced HDB carpark: only `rate` varies across these tests.
@@ -131,5 +131,25 @@ describe('shortPrice', () => {
   it('has nothing to say for an unknown rate or an OSM pin', () => {
     expect(shortPrice(hdb({}))).toBeNull()
     expect(shortPrice(osm())).toBeNull()
+  })
+})
+
+describe('a missing or old price', () => {
+  it('names season parking, and otherwise says the rate is unknown', () => {
+    const rateOf = (rate: Partial<ResolvedRate>) => (hdb(rate) as Carpark).rate
+    expect(noPriceText(rateOf({ season_only: true }))).toBe('Season parking only')
+    expect(noPriceText(rateOf({}))).toBe('Rate unknown')
+  })
+
+  it('puts the year on a short price known to be old', () => {
+    expect(shortPrice(hdb({ known: true, first_hour: 1.3, subsequent_half_hour: 0.65, as_of: 2018 }))).toBe(
+      '$1.30 first hr (2018)',
+    )
+  })
+
+  it('reads Free for a carpark checked as free', () => {
+    const free = hdb({ known: true, summary: 'Free parking', subsequent_half_hour: 0 })
+    expect(shortPrice(free)).toBe('Free')
+    expect(priceValue(free)).toBe(0)
   })
 })

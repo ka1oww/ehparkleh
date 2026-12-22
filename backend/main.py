@@ -36,7 +36,7 @@ import trip_watch
 _ENRICH_DIR = Path(__file__).parent / "enrich"
 if str(_ENRICH_DIR) not in sys.path:
     sys.path.append(str(_ENRICH_DIR))
-from build_enriched import DEDUPE_HARD_M as OSM_DEDUP_M  # noqa: E402
+from build_enriched import DEDUPE_HARD_M as OSM_DEDUP_M, pin_positions  # noqa: E402
 
 # Load backend/.env for local dev if python-dotenv is installed. In production
 # (e.g. Render) config comes from real environment variables and python-dotenv
@@ -306,6 +306,11 @@ class ResolvedRate(BaseModel):
     # Anything we cannot parse stays null / "unknown" rather than a faked value.
     known: bool = False
     summary: str = "unknown"
+    # HDB lists no short-term parking here and we hold no rate. `known` stays
+    # False: there is no price, and `summary` says why.
+    season_only: bool = False
+    # The year of a price known to be old; its text says so too.
+    as_of: Optional[int] = None
     first_hour: Optional[float] = None
     subsequent_half_hour: Optional[float] = None
     weekday_raw: Optional[str] = None
@@ -456,7 +461,10 @@ def served_near(points: list[tuple[float, float]], margin_m: float) -> list[dict
     return [
         cp
         for cp in records
-        if lat_min <= cp["lat"] <= lat_max and lon_min <= cp["lon"] <= lon_max
+        if any(
+            lat_min <= lat <= lat_max and lon_min <= lon <= lon_max
+            for lat, lon in pin_positions(cp)
+        )
     ]
 
 
@@ -480,21 +488,32 @@ def merges_with_served(
     if not records:
         return False
     return any(
-        haversine(lat, lon, cp["lat"], cp["lon"]) <= OSM_DEDUP_M for cp in records
+        haversine(lat, lon, pin_lat, pin_lon) <= OSM_DEDUP_M
+        for cp in records
+        for pin_lat, pin_lon in pin_positions(cp)
     )
 
 
 # ---------------------------------------------------------------------------
 # Rates resolution (replaces the lat/lon bounding-box pricing hack)
 # ---------------------------------------------------------------------------
-def resolve_rate(rates: Optional[dict]) -> ResolvedRate:
+SEASON_ONLY_SUMMARY = "Season parking only"
+
+
+def resolve_rate(rates: Optional[dict], season_only: bool = False) -> ResolvedRate:
     """Turn a parsed LTA-style rates blob into a ResolvedRate.
 
     Returns an "unknown" rate (known=False) when there is nothing usable,
-    so callers never see a fabricated price.
+    so callers never see a fabricated price. With no price, a carpark HDB lists
+    without short-term parking reads "Season parking only" instead.
     """
+    no_price = (
+        ResolvedRate(summary=SEASON_ONLY_SUMMARY, season_only=True)
+        if season_only
+        else ResolvedRate()
+    )
     if not rates or not isinstance(rates, dict):
-        return ResolvedRate(known=False, summary="unknown")
+        return no_price
 
     inner = rates.get("rates") if isinstance(rates.get("rates"), dict) else rates
 
@@ -509,6 +528,7 @@ def resolve_rate(rates: Optional[dict]) -> ResolvedRate:
     first_hour = weekday.get("first_hour")
     sub_half = weekday.get("subsequent_half_hour")
     weekday_raw = weekday.get("raw")
+    as_of = rates.get("as_of")
 
     summary = "unknown"
     if isinstance(first_hour, (int, float)) and isinstance(sub_half, (int, float)):
@@ -516,14 +536,20 @@ def resolve_rate(rates: Optional[dict]) -> ResolvedRate:
             f"${first_hour:.2f} first hour, "
             f"then ${sub_half:.2f} per 1/2 hour (weekday)"
         )
+        if as_of:
+            summary += f" ({as_of} price)"
     elif weekday_raw:
         summary = weekday_raw
 
     known = bool(weekday_raw or first_hour is not None or sub_half is not None)
 
+    if not known:
+        return no_price
+
     return ResolvedRate(
-        known=known,
-        summary=summary if known else "unknown",
+        known=True,
+        summary=summary,
+        as_of=as_of,
         first_hour=first_hour if isinstance(first_hour, (int, float)) else None,
         subsequent_half_hour=sub_half if isinstance(sub_half, (int, float)) else None,
         weekday_raw=weekday_raw,
@@ -582,6 +608,13 @@ def load_carpark_records() -> list[dict]:
                 "type": cp.get("type"),
                 "category": to_filter_category(cp.get("category")),
                 "rates": cp.get("rates"),
+                # HDB's own answer to "is there short-term parking here".
+                "season_only": str(
+                    (cp.get("hdb_info") or {}).get("short_term_parking")
+                ).upper()
+                == "NO",
+                # Where a second pin of this carpark was folded into it.
+                "merged_pins": cp.get("merged_pins", []),
                 "free_parking_info": cp.get("free_parking", cp.get("free_parking_info")),
                 # Key used against the live availability feed.
                 "availability_key": cp.get("availability_key", cp["id"]),
@@ -1847,7 +1880,7 @@ def filter_carparks(
                     total_lots=total_lots,
                     type=cp.get("type"),
                     category=cp.get("category"),
-                    rate=resolve_rate(cp.get("rates")),
+                    rate=resolve_rate(cp.get("rates"), cp.get("season_only", False)),
                     free_parking_info=free_info,
                     sources=cp.get("sources", []),
                     ev=bool(cp.get("ev")),

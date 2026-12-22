@@ -31,7 +31,8 @@ Both return the same facts for a car park: lots, forecast, prices, EV charging, 
 - **Missing is missing.** With no count, `free` is null and the summary says EhParkLeh cannot tell. A real zero stays zero. The same goes for EV points, prices and free parking.
 - **Forecasts stop where the model stops**: 2 hours past the latest snapshot, for the HDB car parks it covers. For Saturday, or tonight at 10pm when it is 6pm, the answer says that no forecast is available that far ahead and that the counts are for now. With no arrival time given, the forecast is for 15 minutes from now, and the answer says so.
 - **The order is always by the counts now**, also when the arrival is later.
-- **Prices are the operator's own words**, with weekday, second weekday (usually evening), Saturday and Sunday prices kept apart.
+- **Prices are the operator's own words**, with weekday, second weekday (usually evening), Saturday and Sunday prices kept apart. A price known to be old names its year, such as "(2018 price)".
+- **Season parking.** `price.season_only` is true where HDB lists no short-term parking, and the summary says "Season parking only".
 
 A town's name alone can land on a park or a road: OneMap reads "Bishan" as Bishan-Ang Mo Kio Park, 2 km from the town centre. The tool asks for a landmark such as "Bishan MRT Station", and every answer names the place it searched.
 

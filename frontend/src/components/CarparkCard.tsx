@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { AvailabilityChip } from '@/components/AvailabilityChip'
 import { GantryHero, ErpStrip } from '@/components/GantryHero'
 import { freeParkingHeadline, parseFreeParking } from '@/rules'
+import { noPriceText } from '@/pricing'
 import { isFullHouse } from '@/lots'
 import { gmapsHref, wazeHref } from '@/navLinks'
 import type { FeedFreshness } from '@/freshness'
@@ -439,7 +440,7 @@ function CarparkCardImpl({
               {!entry.rate.known && (
                 <Badge variant="outline" className="gap-1 font-normal text-muted-foreground">
                   <Wallet className="size-3" aria-hidden="true" />
-                  Rate unknown
+                  {noPriceText(entry.rate)}
                 </Badge>
               )}
             </div>

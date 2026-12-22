@@ -40,5 +40,23 @@
     "weekday": "$1.09/30min, then $2.73/entry after 6pm",
     "source": "https://punggolcoast.com/parking/",
     "checked": "2026-07-02"
+  },
+  {
+    "match": "Resort World Sentosa",
+    "weekday": "$6.50 1st hr, $1.10/30min, max $13.10 (Mon-Thu)",
+    "source": "https://www.rwsentosa.com/en/about/getting-here",
+    "checked": "2026-12-22"
+  },
+  {
+    "match": "Sentosa Cove Village Car Park",
+    "weekday": "$2.20/hr 7am-5pm, then $4/entry after 5pm (max $10/day)",
+    "source": "https://www.sentosa.com.sg/en/getting-to-sentosa/",
+    "checked": "2026-12-22"
+  },
+  {
+    "match": "SGH Open Car Park H",
+    "weekday": "$2.40/hr 7am-10pm, then $2.18/entry (Mon-Sat)",
+    "source": "https://www.sgh.com.sg/patient-services/visiting-information/getting-to-sgh/carpark-and-fee",
+    "checked": "2026-12-22"
   }
 ]

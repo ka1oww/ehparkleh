@@ -294,6 +294,11 @@ def test_detail_text_says_recent_and_no_price_honestly():
     assert tg.freshness(400.0) == "recent, 7 min ago"
 
 
+def test_price_line_says_season_parking_only():
+    rate = {"known": False, "season_only": True, "summary": "Season parking only"}
+    assert tg.price_line(card("PP3", 12, 90, rate=rate, free_parking_info="NO")) == "Season parking only"
+
+
 # ---------------------------------------------------------------------------
 # Conversations
 # ---------------------------------------------------------------------------

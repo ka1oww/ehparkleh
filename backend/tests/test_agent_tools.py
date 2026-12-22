@@ -95,6 +95,12 @@ async def test_no_feed_at_all_is_no_count_not_zero(world):
         assert card["forecast"]["free"] is None
 
 
+def test_price_says_season_parking_only():
+    card = {"rate": main.resolve_rate(None, season_only=True).model_dump(), "free_parking_info": "NO"}
+    price = agent_tools._price(card, None)
+    assert (price.known, price.season_only, price.summary) == (False, True, "Season parking only.")
+
+
 async def test_a_mall_known_only_from_the_live_feed_has_details(world):
     async with main.lifespan(main.app), world.client() as client:
         result = await client.call_tool("carpark_details", {"carpark_id": "datamall_lta_9"})

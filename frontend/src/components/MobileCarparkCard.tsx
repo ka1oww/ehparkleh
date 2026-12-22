@@ -18,7 +18,7 @@ import { formatLotCount, isFullHouse, LED_TEXT } from '@/lots'
 import { formatStaleCount } from '@/stale'
 import { freeParkingHeadline, parseFreeParking } from '@/rules'
 import { gmapsHref, wazeHref } from '@/navLinks'
-import { shortPrice } from '@/pricing'
+import { noPriceText, shortPrice } from '@/pricing'
 import type { FeedFreshness } from '@/freshness'
 import type { NavApp } from '@/trip'
 import type { ParkingEntry } from '@/types'
@@ -200,7 +200,9 @@ function MobileCarparkCardImpl({
   const distance = fmtDistance(entry.distance_m)
   const priceParts: string[] = []
   if (entry.source === 'hdb') {
-    const price = selected ? (entry.rate.known ? entry.rate.summary : null) : shortPrice(entry)
+    // Closed, a season-only carpark says so here; opened, its badge below does.
+    const closedPrice = entry.rate.season_only ? noPriceText(entry.rate) : shortPrice(entry)
+    const price = selected ? (entry.rate.known ? entry.rate.summary : null) : closedPrice
     if (price) priceParts.push(price)
   } else {
     if (entry.fee === 'no') priceParts.push('Free')
@@ -321,7 +323,7 @@ function MobileCarparkCardImpl({
                 {!entry.rate.known && (
                   <Badge variant="outline" className="gap-1 font-normal text-muted-foreground">
                     <Wallet className="size-3" aria-hidden="true" />
-                    Rate unknown
+                    {noPriceText(entry.rate)}
                   </Badge>
                 )}
               </div>

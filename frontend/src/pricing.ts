@@ -7,7 +7,7 @@
 // no separate first-hour field) cost twice that per hour. Anything without a
 // usable price returns Infinity so unknowns sink below every priced entry.
 
-import type { ParkingEntry } from './types'
+import type { ParkingEntry, ResolvedRate } from './types'
 
 export function priceValue(e: ParkingEntry): number {
   if (e.source !== 'hdb' || !e.rate.known) return Number.POSITIVE_INFINITY
@@ -26,8 +26,14 @@ export function priceValue(e: ParkingEntry): number {
 export function shortPrice(e: ParkingEntry): string | null {
   if (e.source !== 'hdb' || !e.rate.known) return null
   const money = (v: number) => `$${v.toFixed(2)}`
+  const year = e.rate.as_of ? ` (${e.rate.as_of})` : ''
   const { first_hour: firstHour, subsequent_half_hour: halfHour } = e.rate
-  if (firstHour != null) return firstHour === 0 ? 'Free first hr' : `${money(firstHour)} first hr`
-  if (halfHour != null) return halfHour === 0 ? 'Free' : `${money(halfHour * 2)}/hr`
+  if (firstHour != null) return firstHour === 0 ? 'Free first hr' : `${money(firstHour)} first hr${year}`
+  if (halfHour != null) return halfHour === 0 ? 'Free' : `${money(halfHour * 2)}/hr${year}`
   return e.rate.summary || null
+}
+
+/** What every surface says in place of a price it does not have. */
+export function noPriceText(rate: ResolvedRate): string {
+  return rate.season_only ? 'Season parking only' : 'Rate unknown'
 }

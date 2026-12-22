@@ -6,6 +6,7 @@ import 'leaflet.markercluster/dist/MarkerCluster.css'
 import SmoothWheelZoom from './smoothWheelZoom'
 import { getAvailability, type AvailState } from './availability'
 import { MAP_CREDITS, buildCompactCredits } from './mapCredits'
+import { noPriceText } from './pricing'
 import { formatLotCount, statusLine, LED_HEX } from './lots'
 import type { FeedFreshness } from './freshness'
 import type { Carpark, OsmParking, LatLon } from './types'
@@ -474,7 +475,7 @@ function Map({
         popupHtml(
           `${rank}. ${cp.address}`,
           cp.distance_m,
-          cp.rate.known ? cp.rate.summary : 'Rate unknown',
+          cp.rate.known ? cp.rate.summary : noPriceText(cp.rate),
           boardHtml(a.state, a.available, a.total, availabilityFreshness),
           cp.lat,
           cp.lon,
