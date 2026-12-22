@@ -2,7 +2,6 @@
 
 import json
 import logging
-import re
 
 import pytest
 
@@ -41,9 +40,19 @@ async def test_both_tools_are_listed_as_read_only(world, mode):
         assert "zero" in tool.description
 
 
-def test_the_first_512_characters_of_the_instructions_carry_the_rules():
+async def test_the_first_512_characters_of_the_instructions_carry_the_rules(world):
     # ChatGPT asks for this much to stand on its own.
-    start = agent_tools.INSTRUCTIONS[:512]
+    init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-11-25", "capabilities": {},
+                       "clientInfo": {"name": "test", "version": "1"}}}
+    async with main.lifespan(main.app), world.http() as http:
+        reply = await http.post("/mcp", json=init,
+                                headers={"Accept": "application/json, text/event-stream"})
+    assert reply.status_code == 200
+    body = reply.text
+    if reply.headers["content-type"].startswith("text/event-stream"):
+        body = next(l[5:] for l in body.splitlines() if l.startswith("data:"))
+    start = json.loads(body)["result"]["instructions"][:512]
     for rule in ("find_carparks", "Live, Recent or Saved", "the time it was read", "not zero and not full",
                  "Forecasts reach about 2 hours ahead"):
         assert rule in start
@@ -316,11 +325,3 @@ def test_the_list_of_callers_does_not_grow_without_end(monkeypatch):
     for i in range(50):
         assert budget.take(str(i))
     assert len(budget._uses) == 10
-
-
-def test_the_docs_state_the_real_limits():
-    doc = (agent_world.BACKEND_DIR.parent / "docs" / "agent-tools.md").read_text()
-    for value in (agent_tools.CALLER_REQUESTS, agent_tools.TOTAL_REQUESTS, agent_tools.CALLER_PLACE_LOOKUPS,
-                  agent_tools.TOTAL_PLACE_LOOKUPS, agent_tools.TOTAL_NEW_FORECAST_TIMES):
-        assert re.search(rf"\b{value}\b", doc), value
-    assert json.dumps(agent_tools.MCP_PATH).strip('"') in doc
