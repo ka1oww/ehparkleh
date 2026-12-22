@@ -132,6 +132,22 @@ def test_rates_resolved_from_parsed_blob():
     assert r.sunday_ph_raw == "$3.50 per entry"
 
 
+def test_no_short_term_parking_reads_season_parking_only():
+    rate = main.resolve_rate(None, season_only=True)
+    assert (rate.known, rate.season_only, rate.summary) == (False, True, "Season parking only")
+    # A price we hold still wins.
+    priced = main.resolve_rate({"rates": {"weekday_1": {"raw": "$1/hr"}}}, season_only=True)
+    assert (priced.known, priced.season_only, priced.summary) == (True, False, "$1/hr")
+
+
+def test_an_old_price_says_its_year():
+    rate = main.resolve_rate(
+        {"as_of": 2018, "rates": {"weekday_1": {"raw": "$1.30 (2018 price)", "first_hour": 1.3, "subsequent_half_hour": 0.65}}}
+    )
+    assert rate.summary == "$1.30 first hour, then $0.65 per 1/2 hour (weekday) (2018 price)"
+    assert rate.as_of == 2018
+
+
 def test_rates_raw_only_still_known():
     rates = {"rates": {"weekday_1": {"raw": "$1.00 per entry"}}}
     r = main.resolve_rate(rates)
@@ -219,7 +235,7 @@ def test_has_lots_filtering(monkeypatch):
 
 
 def test_has_lots_passes_uncounted_carparks_and_drops_known_zero(monkeypatch):
-    """The data.gov.sg feed covers HDB carparks only: 1,581 of 3,566 served
+    """The data.gov.sg feed covers HDB carparks only: 1,535 of 3,520 served
     records -- every URA street carpark among them -- can never appear in it,
     and DataMall reaches only some URA places and malls. Uncounted
     is not full (13 of the 14 dropped at Jurong East MRT had unknown counts, not
@@ -1903,7 +1919,7 @@ def _stage_minimal_build(tmp_path, monkeypatch):
     monkeypatch.setattr(be, "EV", str(ev_path))
     for name in ("GOOGLE", "OSM", "GOV_URA", "GOV_RATES", "MANUAL_VOIDS",
                  "CENTRAL_AREA", "SG_BOUNDARY", "ONEMOTORING", "MANUAL_RATES",
-                 "CARWASH_LOCATIONS"):
+                 "CARWASH_LOCATIONS", "CHECKED_LISTINGS"):
         monkeypatch.setattr(be, name, str(tmp_path / "absent.json"))
     monkeypatch.setattr(be, "OUT", str(tmp_path / "out.json"))
     monkeypatch.setattr(be, "STATS", str(tmp_path / "stats.md"))
@@ -2987,3 +3003,144 @@ def test_osm_overlay_dedups_against_datamall_only_records(monkeypatch):
     assert [record["name"] for record in near] == ["JEM"]
     assert main.merges_with_served(*jem_pin) is True
     assert main.merges_with_served(*jem_pin, candidates=near) is True
+
+
+# ---------------------------------------------------------------------------
+# Prices belong to the place: name matching, copies, checked listings
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "listing, row",
+    [
+        ("Suntec Surface Carpark", "Suntec City"),
+        ("LHN Parking - Lot One", "Lot One"),
+        ("CQ @ Clarke Quay Carpark", "Clarke Quay"),
+        ("Marina Square - Parkroyal Collection", "Marina Square"),
+        ("Orchard Tower", "Orchard Towers"),
+        ("SOTA Carpark", "School of the Arts, Singapore (SOTA)"),
+        ("Income Centre", "NTUC Income Centre"),
+        ("T1 / Jewel Car Park", "Changi Airport T1/Jewel Car Park"),
+        ("Keppel Bay Tower Car Park", "Keppel Bay Tower / Harbourfront Tower One"),
+    ],
+)
+def test_a_name_inside_another_that_is_the_same_place(listing, row):
+    import build_enriched as be
+
+    assert be.names_same_place(listing, row) is True
+
+
+@pytest.mark.parametrize(
+    "listing, row",
+    [
+        ("Sungei Kadut Central", "Central"),
+        ("IOI Central Boulevard Towers Carpark", "Central"),
+        ("Carpark / Alexandra Central Mall", "Central Mall"),
+        ("Public Car Park", "Republic Plaza"),
+        ("Parking", "Millenia Walk (Basement Car Park)"),
+        ("Bukit Timah Road", "798 Upper Bukit Timah Road"),
+        ("Beach Road", "PARKROYAL on Beach Road"),
+        ("South Carpark", "Changi Airport - South Car Park (between T2 and JetQuay)"),
+        ("Greenwich Carpark", "Greenwich V"),
+        ("Orchard Rendezvous Hotel Singapore", "Rendezvous Hotel"),
+    ],
+)
+def test_a_name_inside_another_that_is_a_different_place(listing, row):
+    import build_enriched as be
+
+    assert be.names_same_place(listing, row) is False
+    rates = [{"carpark": row, "rates": {}}]
+    assert be.match_rate(listing, be.build_rate_index(rates)) is None
+    record = {"id": "GOOG_1", "name": listing, "sources": ["google"]}
+    assert be.attach_onemotoring([record], [{"name": row, "weekday_before": "$2.24 per entry"}]) == 0
+
+
+def test_a_base_name_shared_by_several_rows_picks_none_of_them():
+    import build_enriched as be
+
+    names = ["IKEA (Alexandra)", "IKEA (Tampines)"]
+    lta = be.build_rate_index([{"carpark": n, "rates": {}} for n in names])
+    assert be.match_rate("IKEA", lta) is None
+    assert be.match_rate("IKEA Alexandra", lta)["carpark"] == "IKEA (Alexandra)"
+    guide = [{"name": n, "weekday_before": "$1.00 per entry"} for n in names]
+    assert be.attach_onemotoring([{"id": "GOOG_1", "name": "IKEA", "sources": ["google"]}], guide) == 0
+
+
+def test_operator_prices_never_reach_an_hdb_carpark():
+    """BLK 814 took Hougang Mall's price through the Google name folded into it."""
+    import build_enriched as be
+
+    hdb = {"id": "HG55", "availability_key": "HG55", "name": "BLK 814 HOUGANG AVENUE 10",
+           "google_name": "Hougang Mall", "sources": ["lta", "google"]}
+    assert be.attach_onemotoring([hdb], [{"name": "Hougang Mall", "weekday_before": "$1.35 per entry"}]) == 0
+    assert be.attach_manual_rates([hdb], [{"match": "Hougang Mall", "weekday": "$1.35"}]) == 0
+    assert not hdb.get("rates")
+
+
+def _hdb_and_pin(name, metres, gid="GOOG_00001"):
+    hdb = {"id": "C5", "availability_key": "C5", "name": "BLK 1", "lat": 1.3, "lon": 103.8,
+           "sources": ["hdb"]}
+    pin = {"id": gid, "availability_key": None, "name": name, "lat": 1.3 + metres / 111_195.0,
+           "lon": 103.8, "sources": ["google", "osm"], "osm_info": {"osm_id": "way/1"}}
+    return hdb, pin
+
+
+@pytest.mark.parametrize("name", ["C5 (Surface Car Park)", "c5", "Blks 1-3 (C5)"])
+def test_a_google_copy_named_by_the_hdb_number_folds_into_it(name):
+    import build_enriched as be
+
+    hdb, pin = _hdb_and_pin(name, 140)
+    kept, folded = be.merge_hdb_copies([hdb, pin], {})
+    assert (kept, folded) == ([hdb], 1)
+    assert hdb["sources"] == ["hdb", "google", "osm"]
+    assert [p["id"] for p in hdb["merged_pins"]] == ["GOOG_00001"]
+    assert (hdb["lat"], hdb["lon"]) == (1.3, 103.8)
+
+
+def test_a_google_pin_is_not_folded_without_the_number_or_the_distance():
+    import build_enriched as be
+
+    for name, metres in (("C52", 100), ("Tower C5", 100), ("C5-2", 100), ("C5", 200)):
+        hdb, pin = _hdb_and_pin(name, metres)
+        assert be.merge_hdb_copies([hdb, pin], {}) == ([hdb, pin], 0), name
+    # Further out, a hand check settles it.
+    hdb, pin = _hdb_and_pin("C5", 200)
+    assert be.merge_hdb_copies([hdb, pin], {"GOOG_00001": {"same_as": "C5"}})[1] == 1
+
+
+def test_a_folded_pin_keeps_its_chargers_and_its_place_on_the_map(monkeypatch):
+    import build_enriched as be
+
+    hdb, pin = _hdb_and_pin("C5", 140)
+    be.merge_hdb_copies([hdb, pin], {})
+    be.attribute_ev_chargers([hdb], [_ev_site(pin["lat"], pin["lon"], "EV-1")])
+    assert hdb["ev_cp_ids"] == ["EV-1"]
+    monkeypatch.setattr(main, "_carpark_cache", [hdb])
+    monkeypatch.setattr(main, "_datamall_cache", {})
+    near = main.served_near([(pin["lat"], pin["lon"])], main.OSM_DEDUP_M)
+    assert near == [hdb]
+    assert main.merges_with_served(pin["lat"], pin["lon"], near) is True
+
+
+def test_served_dataset_carries_the_checked_prices():
+    """The committed dataset, as the API serves it."""
+    cards = {cp["id"]: cp for cp in main.load_carpark_records()}
+    assert len(cards) == 3520
+
+    def rate(cid):
+        return main.resolve_rate(cards[cid]["rates"], cards[cid]["season_only"])
+
+    checked = json.loads((Path(main.__file__).parent / "enrich" / "checked_listings.json").read_text())
+    for row in checked:
+        if row.get("same_as"):
+            assert row["id"] not in cards
+            assert row["id"] in [p["id"] for p in cards[row["same_as"]]["merged_pins"]]
+        elif row.get("free"):
+            assert rate(row["id"]).summary == "Free parking"
+        else:
+            assert rate(row["id"]).as_of == 2018 and "(2018 price)" in rate(row["id"]).summary
+
+    season = [cid for cid in cards if rate(cid).season_only]
+    assert len(season) == 148
+    # Priced from Clarke Quay Central before, for "CENTRAL" in the address.
+    assert {"CK8", "T55", "BM27", "PP3"} <= set(season)
+    for cid in ("GOOG_00072", "HG55", "GOOG_00003"):
+        assert (rate(cid).known, rate(cid).season_only) == (False, False)

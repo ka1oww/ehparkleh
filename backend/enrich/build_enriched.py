@@ -47,6 +47,7 @@ SG_BOUNDARY = os.path.join(HERE, "sg_boundary.json")
 EV = os.path.join(HERE, "ev_points.json")
 ONEMOTORING = os.path.join(HERE, "onemotoring_rates.json")
 MANUAL_RATES = os.path.join(HERE, "manual_rates.json")
+CHECKED_LISTINGS = os.path.join(HERE, "checked_listings.json")
 CARWASH_LOCATIONS = os.path.join(HERE, "carwash_locations.json")
 
 # Flag a carpark as EV-capable if an LTA charging site sits within this radius.
@@ -259,12 +260,95 @@ def regeocode_svy21(svy_entries):
 
 
 # ---- rates matching --------------------------------------------------------
+# Words that say "this is a carpark" or "Singapore", not which one.
+_PLACE_NOISE = {"car", "park", "carpark", "parking", "entrance", "entry", "exit", "the",
+                "lobby", "basement", "surface", "multi", "storey", "multistorey", "covered",
+                "cp", "singapore", "ntuc"}
+# Words many places share. A name made only of these identifies nowhere.
+_PLACE_GENERIC = {"mall", "centre", "center", "plaza", "point", "hub", "square", "city",
+                  "shopping", "building", "tower", "complex", "public", "open", "hotel",
+                  "road", "street", "central", "north", "south", "east", "west"}
+
+
+def _place_parts(s):
+    """A name as its parts, each a list of words: "LHN Parking - Lot One" is
+    [["lhn"], ["lot", "one"]]. Plurals are folded ("Orchard Towers")."""
+    parts = []
+    for part in re.split(r"\s[-–|]\s|[/@(),]|\b(?:at|in)\b", (s or "").lower()):
+        words = [w[:-1] if len(w) > 4 and w.endswith("s") and not w.endswith("ss") else w
+                 for w in re.findall(r"[a-z0-9]+", re.sub(r"['’]", "", part))]
+        words = [w for w in words if w not in _PLACE_NOISE]
+        if words:
+            parts.append(words)
+    return parts
+
+
+def _flat(parts):
+    return [w for part in parts for w in part]
+
+
+def _base_words(s):
+    """The words of a name outside its brackets."""
+    return _flat(_place_parts(re.sub(r"\([^)]*\)", " ", s or "")))
+
+
+def _shared_base_names(row_names):
+    """Base names carried by several rate rows that differ only in brackets, such
+    as "IKEA (Alexandra)" and "IKEA (Tampines)". The base alone picks neither."""
+    full = defaultdict(set)
+    for name in row_names:
+        full[tuple(_base_words(name))].add(tuple(_flat(_place_parts(name))))
+    return {base for base, names in full.items() if len(names) > 1}
+
+
+def names_same_place(listing, row, shared_bases=frozenset()):
+    """Whether a listing whose name contains (or sits inside) a rate row's name is
+    really that place. A wrong price is worse than none, so all must hold:
+
+    - whole words match: "Public Car Park" is not "Republic Plaza";
+    - the shorter name starts the longer one, or a part of it. Words in front make
+      it somewhere else: "Alexandra Central Mall" is not "Central Mall";
+    - the shorter name identifies a place: "Central" alone does not;
+    - a one-word listing is only stretched over generic words: "Suntec" is "Suntec
+      City", but "Greenwich Carpark" is not "Greenwich V";
+    - a base name shared by several rows needs its bracket too.
+    """
+    lparts, rparts = _place_parts(listing), _place_parts(row)
+    base = _base_words(row)
+    if tuple(base) in shared_bases:
+        base = _flat(rparts)
+        rparts = [base]
+    lwords, rwords = _flat(lparts), _flat(rparts)
+    if not lwords or not base:
+        return False
+    if lwords in (base, rwords):
+        return True
+
+    def identifies(words):
+        return not all(w in _PLACE_GENERIC or w.isdigit() for w in words)
+
+    if any(part in rparts and identifies(part) for part in lparts):
+        return True
+
+    def starts_a_part(short, parts):
+        words, i = _flat(parts), 0
+        for part in parts:
+            if words[i:i + len(short)] == short:
+                rest = words[i + len(short):]
+                if len(short) > 1 or parts is lparts or not identifies(rest):
+                    return True
+            i += len(part)
+        return False
+
+    if len(lwords) < len(base):
+        return identifies(lwords) and starts_a_part(lwords, rparts)
+    return identifies(base) and starts_a_part(base, lparts)
+
 
 def build_rate_index(rates):
-    idx = []
-    for r in rates:
-        idx.append((norm_name(r["carpark"]), r))
-    return idx
+    """(normalised name, row, names_same_place's shared bases) for each rate row."""
+    shared = _shared_base_names(r["carpark"] for r in rates)
+    return [(norm_name(r["carpark"]), r, shared) for r in rates]
 
 
 def match_rate(name, rate_idx):
@@ -273,15 +357,112 @@ def match_rate(name, rate_idx):
         return None
     best = None
     best_s = 0.0
-    for rn, r in rate_idx:
+    for rn, r, shared in rate_idx:
         if not rn:
             continue
         if n == rn:
             return r
-        s = 1.0 if (n in rn or rn in n) and min(len(n), len(rn)) >= 4 else SequenceMatcher(None, n, rn).ratio()
+        if n in rn or rn in n:
+            # One name inside the other proves nothing by itself: "Central" is
+            # inside "Alexandra Central Mall". See names_same_place().
+            if min(len(n), len(rn)) < 4 or not names_same_place(name, r["carpark"], shared):
+                continue
+            s = 1.0
+        else:
+            s = SequenceMatcher(None, n, rn).ratio()
         if s > best_s:
             best_s, best = s, r
     return best if best_s >= 0.82 else None
+
+
+# ---- checked listings -------------------------------------------------------
+# checked_listings.json holds what a person confirmed about one listing and no
+# matching rule can see. Each entry names one of:
+#   same_as   the HDB carpark this Google pin is a second copy of
+#   lta_rate  the LTA rate row that is certainly this place
+#   free      an official page says parking here is free
+LTA_RATES_YEAR = 2018  # LTA has not updated its off-street rate dataset since
+
+
+def load_checked_listings(records):
+    """The checked entries by record id, dropping any whose id no longer carries
+    the name that was checked (GOOG ids shift if Google is crawled again)."""
+    names = {e["id"]: (e.get("name") or "").strip() for e in records}
+    checked = {}
+    for row in load_opt(CHECKED_LISTINGS, []):
+        if names.get(row["id"]) == row["name"]:
+            checked[row["id"]] = row
+        else:
+            print(f"  WARNING: checked listing {row['id']} {row['name']!r} matched nothing",
+                  file=sys.stderr)
+    return checked
+
+
+_HDB_NUMBER = r"([a-z]{1,4}\d{1,3}[a-z]{0,2})"
+
+
+def _hdb_number_in(name):
+    """The HDB carpark number a listing is named by: "C5 (Surface Car Park)" or
+    "Blks 525-527 (J28)"."""
+    m = (re.match(_HDB_NUMBER + r"(?![\w-])", name or "", re.I)
+         or re.search(r"\(" + _HDB_NUMBER + r"\)", name or "", re.I))
+    return m.group(1).upper() if m else None
+
+
+def merge_hdb_copies(records, checked):
+    """Fold each Google pin named by an HDB carpark number into that HDB carpark.
+
+    HDB's point and Google's can be hundreds of metres apart on a long estate, so
+    find_dup leaves both. The number settles it within DEDUPE_NAME_M; further out,
+    only a pin checked by hand is folded. The HDB record and its id win. It keeps
+    the folded pin's position, so chargers and live OSM pins beside that entrance
+    still belong to it. Runs after ids are given out: GOOG ids must not shift.
+    """
+    hdb = {e["id"]: e for e in records if is_hdb_carpark(e) and "hdb" in e["sources"]}
+    kept, folded = [], 0
+    for e in records:
+        target = None
+        if e["id"].startswith("GOOG_"):
+            named = hdb.get(_hdb_number_in(e.get("name")))
+            if named and haversine(e["lat"], e["lon"], named["lat"], named["lon"]) <= DEDUPE_NAME_M:
+                target = named
+            else:
+                target = hdb.get(checked.get(e["id"], {}).get("same_as"))
+        if target is None:
+            kept.append(e)
+            continue
+        target["sources"] += [s for s in e["sources"] if s not in target["sources"]]
+        target.setdefault("merged_pins", []).append({"id": e["id"], "lat": e["lat"], "lon": e["lon"]})
+        if e.get("osm_info"):
+            target.setdefault("osm_info", e["osm_info"])
+        folded += 1
+    return kept, folded
+
+
+def pin_positions(e):
+    """Every position a carpark is known at: its own, then its folded pins'."""
+    return [(e["lat"], e["lon"])] + [(p["lat"], p["lon"]) for p in e.get("merged_pins") or []]
+
+
+def checked_rates(row, rates):
+    """The rates a checked listing carries, or None. An LTA price says its year."""
+    if row.get("free"):
+        return {"category": "Free (checked)",
+                "rates": {"weekday_1": {"raw": "Free parking", "subsequent_half_hour": 0.0,
+                                        "per_half_hour": 0.0}},
+                "source": row["source"], "checked": row["checked"]}
+    lta = next((r for r in rates if r["carpark"] == row.get("lta_rate")), None)
+    if lta is None:
+        return None
+    dated = {}
+    for day, price in lta["rates"].items():
+        dated[day] = dict(price) if price else price
+        if price and price.get("raw") and not price.get("same_as"):
+            # A few rows carry a worked example after " *"; the price stands before it.
+            price_text = price["raw"].split(" *")[0].strip()
+            dated[day]["raw"] = f"{price_text} ({LTA_RATES_YEAR} price)"
+    return {"category": lta["category"], "rates": dated, "as_of": LTA_RATES_YEAR,
+            "checked": row["checked"]}
 
 
 # ---- OneMotoring indicative rates (private/mall carparks) ------------------
@@ -342,9 +523,23 @@ def _om_rates_blob(row):
     }
 
 
+def is_hdb_carpark(e):
+    """A carpark on HDB's own numbering, from the live-availability spine. Its price
+    is HDB's standard rate or none: an operator's price can only reach it through a
+    word in its block address or the Google name of the mall next door."""
+    return e.get("availability_key") is not None and e["availability_key"] == e.get("id")
+
+
+def is_season_only(e):
+    """HDB lists no short-term parking here and we hold no rate."""
+    st = (e.get("hdb_info") or {}).get("short_term_parking")
+    return not e.get("rates") and str(st).upper() == "NO"
+
+
 def attach_onemotoring(records, om_rows):
     idx = [(_om_norm(r.get("name")), r) for r in om_rows if r.get("name")]
     idx = [(n, r) for n, r in idx if n]
+    shared = _shared_base_names(r["name"] for _, r in idx)
 
     def find(*names):
         for name in names:
@@ -352,17 +547,18 @@ def attach_onemotoring(records, om_rows):
             if not n or not _om_distinctive(n):
                 continue
             for on, r in idx:                        # exact normalised name
-                if n == on:
+                if n == on and tuple(_base_words(r["name"])) not in shared:
                     return r
             for on, r in idx:                        # distinctive-token containment
                 short = n if len(n) < len(on) else on
-                if (n in on or on in n) and min(len(n), len(on)) >= 7 and _om_distinctive(short):
+                if ((n in on or on in n) and min(len(n), len(on)) >= 7
+                        and _om_distinctive(short) and names_same_place(name, r["name"], shared)):
                     return r
         return None
 
     count = 0
     for e in records:
-        if e.get("rates"):
+        if e.get("rates") or is_hdb_carpark(e):
             continue
         hit = find(e.get("name"), e.get("google_name"))
         if hit:
@@ -390,7 +586,7 @@ def attach_manual_rates(records, rows):
         if not needle:
             continue
         for e in records:
-            if e.get("rates"):
+            if e.get("rates") or is_hdb_carpark(e):
                 continue
             name = ((e.get("name") or "") + " " + (e.get("google_name") or "")).lower()
             if any(j in name for j in junk):
@@ -494,7 +690,8 @@ def attribute_ev_chargers(merged, ev_points):
 
     cp_grid = defaultdict(list)
     for idx, e in enumerate(merged):
-        cp_grid[grid_key(e["lat"], e["lon"])].append(idx)
+        for lat, lon in pin_positions(e):
+            cp_grid[grid_key(lat, lon)].append((idx, lat, lon))
 
     # Site -> its winning carpark (index), aggregating connectors when several
     # sites share a nearest carpark.
@@ -504,9 +701,9 @@ def attribute_ev_chargers(merged, ev_points):
         best = None
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
-                for idx in cp_grid.get((gk[0] + dx, gk[1] + dy), []):
+                for idx, lat, lon in cp_grid.get((gk[0] + dx, gk[1] + dy), []):
                     e = merged[idx]
-                    d = haversine(e["lat"], e["lon"], p["lat"], p["lon"])
+                    d = haversine(lat, lon, p["lat"], p["lon"])
                     if d > EV_MATCH_M:
                         continue
                     cand = (d, e["id"])
@@ -805,6 +1002,11 @@ def main():
     voided_manual = before_manual - len(merged)
     print(f"voided {voided_manual} carparks from manual_voids.json", file=sys.stderr)
 
+    # 3d2) fold Google's second copies of HDB carparks into the HDB record.
+    checked = load_checked_listings(merged)
+    merged, hdb_copies = merge_hdb_copies(merged, checked)
+    print(f"folded {hdb_copies} Google copies into their HDB carpark", file=sys.stderr)
+
     # 3e) flag carparks that have EV charging nearby (LTA DataMall EVC batch).
     # Static location layer only: which carparks HAVE chargers, how many
     # connectors, and which operators. Live per-connector availability is
@@ -891,8 +1093,18 @@ def main():
     # 4) attach rates + 5) classify
     rates_attached = 0
     standard_attached = 0
+    checked_attached = Counter()
     for e in merged:
         src = set(e.get("sources", []))
+        by_hand = checked_rates(checked.get(e["id"], {}), rates)
+        if by_hand:
+            e["rates"] = by_hand
+            kind = "lta" if by_hand.get("as_of") else "manual"
+            if kind not in e["sources"]:
+                e["sources"].append(kind)
+            checked_attached[kind] += 1
+            e["category"] = classify(e)
+            continue
         # HDB carparks follow the HDB standard schedule, never the LTA off-street
         # rate dataset. Matching them by name mis-stamps CBD rates onto heartland
         # town-centre blocks (e.g. "... CENTRAL" -> a "South & CBD" $2.20/hr row),
@@ -988,12 +1200,18 @@ def main():
     lines.append(f"- Voided business/private/restricted POIs: {voided_nonpublic}")
     lines.append(f"- Dropped standalone OSM carparks: {dropped_osm}")
     lines.append(f"- Voided from manual_voids.json (Google junk/condos + flagged): {voided_manual}")
+    lines.append(f"- Google copies folded into their HDB carpark (same HDB number): {hdb_copies}")
     lines.append(f"- LTA rates attached: {rates_attached} (of {len(rates)} rate rows)")
     lines.append(f"- HDB/URA standard rates applied: {standard_attached}")
     lines.append(f"- Carparks flagged with EV charging: {ev_flagged} (of {len(ev_points)} EV sites)")
     lines.append(f"- Carparks flagged with a self-service car wash: {carwash_flagged}")
     lines.append(f"- OneMotoring indicative rates attached: {om_attached}")
     lines.append(f"- Hand-curated indicative rates attached: {manual_attached}")
+    lines.append(f"- Checked by hand (checked_listings.json): {checked_attached['lta']} LTA prices from "
+                 f"{LTA_RATES_YEAR}, {checked_attached['manual']} free")
+    season_only = sum(1 for e in merged if is_season_only(e))
+    no_price = sum(1 for e in merged if not e.get("rates"))
+    lines.append(f"- No price: {no_price}, of which season parking only: {season_only}")
     lines.append(f"\n## Geocoding\n")
     lines.append(f"- SVY21 fallback before: 467")
     lines.append(f"- OneMap re-geocode attempts: {svy21_attempted} (rest cached)")

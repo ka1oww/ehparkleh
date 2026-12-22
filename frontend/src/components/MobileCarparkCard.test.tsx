@@ -69,6 +69,19 @@ describe('MobileCarparkCard', () => {
     expect(meta?.className).toContain('text-[14px]')
   })
 
+  it('says once that a carpark is for season parking only, closed and opened', () => {
+    const base = hdbEntry() as Extract<ParkingEntry, { source: 'hdb' }>
+    const entry = hdbEntry({
+      rate: { ...base.rate, known: false, season_only: true, summary: 'Season parking only', subsequent_half_hour: null },
+    })
+    const closed = renderCard(entry)
+    expect(screen.getAllByText('Season parking only')).toHaveLength(1)
+    closed.unmount()
+    renderCard(entry, true)
+    expect(screen.getAllByText('Season parking only')).toHaveLength(1)
+    expect(screen.queryByText('Rate unknown')).toBeNull()
+  })
+
   it('keeps the full rate for the opened card', () => {
     const base = hdbEntry() as Extract<ParkingEntry, { source: 'hdb' }>
     const { container } = renderCard(

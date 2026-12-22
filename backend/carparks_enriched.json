@@ -2833,7 +2833,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "A38",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -2857,6 +2858,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00476",
+    "lat": 1.3652313999999999,
+    "lon": 103.85306519999999
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R106822D-001",
@@ -3304,7 +3312,9 @@
   "geocode_source": "hdb_official",
   "availability_key": "A47",
   "sources": [
-   "hdb"
+   "hdb",
+   "google",
+   "osm"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -3327,6 +3337,19 @@
    "car_park_decks": "0",
    "gantry_height": "0",
    "car_park_basement": "N"
+  },
+  "merged_pins": [
+   {
+    "id": "GOOG_00514",
+    "lat": 1.3701854999999998,
+    "lon": 103.85850669999999
+   }
+  ],
+  "osm_info": {
+   "osm_id": "way/1235203385",
+   "access": null,
+   "fee": null,
+   "parking_type": "surface"
   },
   "ev": true,
   "ev_cp_ids": [
@@ -4248,7 +4271,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "A67",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -4272,6 +4296,13 @@
    "gantry_height": "0",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00509",
+    "lat": 1.3791649,
+    "lon": 103.83705300000001
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R110892D-001",
@@ -4798,7 +4829,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "A77",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -4822,6 +4854,13 @@
    "gantry_height": "9.99",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00507",
+    "lat": 1.3755849999999998,
+    "lon": 103.84058610000001
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R119271D-001",
@@ -6719,7 +6758,8 @@
   "availability_key": "BBM9",
   "sources": [
    "hdb",
-   "osm"
+   "osm",
+   "google"
   ],
   "type": "MULTI-STOREY CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -6749,6 +6789,13 @@
    "fee": null,
    "parking_type": "multi-storey"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00464",
+    "lat": 1.363918,
+    "lon": 103.751823
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R101996F-001",
@@ -14387,25 +14434,11 @@
   "sources": [
    "hdb",
    "google",
-   "osm",
-   "onemotoring"
+   "osm"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.24 for 1st hr or part thereof; $1.12 for sub. \u00bd hr or p\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "6.00am-5.59am the next day: $3.56 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "hdb_info": {
    "car_park_type": "SURFACE CAR PARK",
@@ -16787,7 +16820,8 @@
   "availability_key": "B16",
   "sources": [
    "hdb",
-   "google"
+   "google",
+   "osm"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -16812,6 +16846,19 @@
    "car_park_basement": "N"
   },
   "google_name": "Surface Car Park (B16)",
+  "merged_pins": [
+   {
+    "id": "GOOG_00278",
+    "lat": 1.3244566,
+    "lon": 103.9398496
+   }
+  ],
+  "osm_info": {
+   "osm_id": "way/659805307",
+   "access": null,
+   "fee": null,
+   "parking_type": "surface"
+  },
   "ev": true,
   "ev_cp_ids": [
    "R119218G-001",
@@ -17144,7 +17191,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "B24",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
@@ -17168,6 +17216,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00337",
+    "lat": 1.33226,
+    "lon": 103.9393678
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R122635H-001",
@@ -17964,7 +18019,9 @@
   "geocode_source": "hdb_official",
   "availability_key": "B44",
   "sources": [
-   "hdb"
+   "hdb",
+   "google",
+   "osm"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -17987,6 +18044,19 @@
    "car_park_decks": "0",
    "gantry_height": "4.5",
    "car_park_basement": "N"
+  },
+  "merged_pins": [
+   {
+    "id": "GOOG_00387",
+    "lat": 1.3335160000000001,
+    "lon": 103.9257777
+   }
+  ],
+  "osm_info": {
+   "osm_id": "way/385669077",
+   "access": "yes",
+   "fee": "yes",
+   "parking_type": "surface"
   },
   "ev": true,
   "ev_cp_ids": [
@@ -19130,7 +19200,8 @@
   "availability_key": "B63",
   "sources": [
    "hdb",
-   "osm"
+   "osm",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -19160,6 +19231,13 @@
    "fee": null,
    "parking_type": "surface"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00386",
+    "lat": 1.3379176,
+    "lon": 103.9217582
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R111976A-001",
@@ -21442,6 +21520,13 @@
    "fee": null,
    "parking_type": "multi-storey"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00388",
+    "lat": 1.336172,
+    "lon": 103.92481319999999
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R122887A-001",
@@ -21925,7 +22010,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "CC4",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -21949,6 +22035,13 @@
    "gantry_height": "5.4",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00273",
+    "lat": 1.3248748,
+    "lon": 103.9213571
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R113346F-001",
@@ -26359,6 +26452,13 @@
    "fee": null,
    "parking_type": "multi-storey"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00498",
+    "lat": 1.3744652,
+    "lon": 103.7425722
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R117691E-001",
@@ -26676,25 +26776,11 @@
   "availability_key": "CK8",
   "sources": [
    "hdb",
-   "google",
-   "onemotoring"
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.24 for 1st hr or part thereof; $1.12 for sub. \u00bd hr or p\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "6.00am-5.59am the next day: $3.56 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "hdb_info": {
    "car_park_type": "SURFACE CAR PARK",
@@ -26842,25 +26928,11 @@
   "geocode_source": "hdb_official",
   "availability_key": "CK9A",
   "sources": [
-   "hdb",
-   "onemotoring"
+   "hdb"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.24 for 1st hr or part thereof; $1.12 for sub. \u00bd hr or p\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "6.00am-5.59am the next day: $3.56 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": null,
   "hdb_info": {
    "car_park_type": "SURFACE CAR PARK",
@@ -28161,7 +28233,8 @@
   "availability_key": "C12",
   "sources": [
    "hdb",
-   "osm"
+   "osm",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -28191,6 +28264,13 @@
    "fee": null,
    "parking_type": "surface"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00241",
+    "lat": 1.3209201,
+    "lon": 103.76750829999999
+   }
+  ],
   "category": "HDB Estate"
  },
  {
@@ -30105,7 +30185,8 @@
   "availability_key": "C5",
   "sources": [
    "hdb",
-   "osm"
+   "osm",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -30135,6 +30216,13 @@
    "fee": null,
    "parking_type": null
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00200",
+    "lat": 1.3131456,
+    "lon": 103.7685501
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R118657D-001",
@@ -30220,7 +30308,8 @@
   "availability_key": "C7",
   "sources": [
    "hdb",
-   "osm"
+   "osm",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -30250,6 +30339,13 @@
    "fee": null,
    "parking_type": null
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00242",
+    "lat": 1.3153891,
+    "lon": 103.76968049999999
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R122217F-001",
@@ -31324,7 +31420,8 @@
   "availability_key": "EC2",
   "sources": [
    "hdb",
-   "osm"
+   "osm",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -31354,6 +31451,13 @@
    "fee": "yes",
    "parking_type": "surface"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00333",
+    "lat": 1.3232625,
+    "lon": 103.9031514
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R120905G-001",
@@ -31693,7 +31797,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "EI3",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -31717,6 +31822,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00272",
+    "lat": 1.3184177,
+    "lon": 103.89692319999999
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R112437Z-001",
@@ -35245,25 +35357,11 @@
   "sources": [
    "hdb",
    "google",
-   "osm",
-   "onemotoring"
+   "osm"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$1.30 1st hr, $0.70/30min (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "7.00am-11.59pm: $3.00 per entry; 12.00am-6.59am the following day: $5.00 per entry."
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "hdb_info": {
    "car_park_type": "SURFACE CAR PARK",
@@ -35910,7 +36008,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "HG30",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -35934,6 +36033,13 @@
    "gantry_height": "2.9",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00518",
+    "lat": 1.3713826999999998,
+    "lon": 103.8968105
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R120076H-001",
@@ -36195,7 +36301,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "HG36",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -36219,6 +36326,13 @@
    "gantry_height": "0",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00482",
+    "lat": 1.3657921,
+    "lon": 103.8884884
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R114529D-001",
@@ -37204,25 +37318,11 @@
   "sources": [
    "lta",
    "google",
-   "osm",
-   "onemotoring"
+   "osm"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$1.35 1st hr, $0.95/30min (indicative)"
-    },
-    "saturday": {
-     "raw": "6am-6pm: $1.50 for 1st hr; $1.15 sub.30min or part thereof; 6pm-6am: $2.25 per entry"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as Saturday"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_name": "Hougang Mall",
   "osm_info": {
@@ -43131,25 +43231,11 @@
   "geocode_source": "hdb_official",
   "availability_key": "JSR2",
   "sources": [
-   "hdb",
-   "onemotoring"
+   "hdb"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.24 for 1st hr or part thereof; $1.12 for sub. \u00bd hr or p\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "6.00am-5.59am the next day: $3.56 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": null,
   "hdb_info": {
    "car_park_type": "SURFACE CAR PARK",
@@ -43171,25 +43257,11 @@
   "geocode_source": "hdb_official",
   "availability_key": "JS1L",
   "sources": [
-   "hdb",
-   "onemotoring"
+   "hdb"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.24 for 1st hr or part thereof; $1.12 for sub. \u00bd hr or p\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "6.00am-5.59am the next day: $3.56 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": null,
   "hdb_info": {
    "car_park_type": "SURFACE CAR PARK",
@@ -44330,7 +44402,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "J28",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -44354,6 +44427,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00360",
+    "lat": 1.3474977,
+    "lon": 103.7155921
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R114601K-001",
@@ -44486,7 +44566,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "J30",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -44510,6 +44591,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00426",
+    "lat": 1.3496172,
+    "lon": 103.7157787
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R113731R-001",
@@ -44947,7 +45035,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "J40",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -44971,6 +45060,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00425",
+    "lat": 1.3495298999999998,
+    "lon": 103.72206500000001
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R122324E-001",
@@ -45830,25 +45926,11 @@
   "geocode_source": "hdb_official",
   "availability_key": "J57L",
   "sources": [
-   "hdb",
-   "onemotoring"
+   "hdb"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.80 1st hr, $1.50/30min (indicative)"
-    },
-    "saturday": {
-     "raw": "7.00am-1.00pm: $2.80 for 1st hr; $1.50 for sub. 30 min. 1.00pm-7.00am the following day: $3.05 per entry."
-    },
-    "sunday_publicholiday": {
-     "raw": "7.00am-7.00am the following day: $3.05 per entry."
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": null,
   "hdb_info": {
    "car_park_type": "SURFACE CAR PARK",
@@ -54143,6 +54225,13 @@
    "car_park_basement": "N"
   },
   "google_name": "Blk 71 & Blk 72 HDB Circuit Carpark",
+  "merged_pins": [
+   {
+    "id": "GOOG_00324",
+    "lat": 1.3248438999999999,
+    "lon": 103.8869714
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R113748A-001",
@@ -55268,6 +55357,13 @@
    "fee": null,
    "parking_type": "multi-storey"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00484",
+    "lat": 1.3634445,
+    "lon": 103.9347373
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R101307C-001",
@@ -63500,7 +63596,8 @@
   "availability_key": "PP3",
   "sources": [
    "hdb",
-   "osm"
+   "osm",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -63521,6 +63618,13 @@
    "fee": null,
    "parking_type": "surface"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00320",
+    "lat": 1.3342821999999999,
+    "lon": 103.86703849999999
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R115127H-001",
@@ -64745,6 +64849,13 @@
    "fee": null,
    "parking_type": null
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00240",
+    "lat": 1.3184527000000001,
+    "lon": 103.74901580000001
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R111815R-001",
@@ -65093,25 +65204,11 @@
   "geocode_source": "hdb_official",
   "availability_key": "P35L",
   "sources": [
-   "hdb",
-   "onemotoring"
+   "hdb"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.24 for 1st hr or part thereof; $1.12 for sub. \u00bd hr or p\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "6.00am-5.59am the next day: $3.56 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": null,
   "hdb_info": {
    "car_park_type": "SURFACE CAR PARK",
@@ -67514,7 +67611,8 @@
   "availability_key": "Q96",
   "sources": [
    "hdb",
-   "osm"
+   "osm",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
@@ -67544,6 +67642,13 @@
    "fee": null,
    "parking_type": null
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00147",
+    "lat": 1.2949304,
+    "lon": 103.8052967
+   }
+  ],
   "category": "HDB Estate"
  },
  {
@@ -71769,7 +71874,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "SE16",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -71793,6 +71899,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00447",
+    "lat": 1.3536321,
+    "lon": 103.8669003
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R114593R-001",
@@ -71818,7 +71931,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "SE17",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
@@ -71842,6 +71956,13 @@
    "gantry_height": "0",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00444",
+    "lat": 1.3509449999999998,
+    "lon": 103.8686869
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R113495D-001",
@@ -71915,7 +72036,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "SE19",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
@@ -71939,6 +72061,13 @@
    "gantry_height": "0",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00446",
+    "lat": 1.3528807999999999,
+    "lon": 103.8734273
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R117135D-001",
@@ -74737,7 +74866,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "SI13",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -74761,6 +74891,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00397",
+    "lat": 1.3429883,
+    "lon": 103.95679849999999
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R104530R-001",
@@ -92438,7 +92575,8 @@
   "availability_key": "TP16",
   "sources": [
    "hdb",
-   "osm"
+   "osm",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -92468,6 +92606,13 @@
    "fee": null,
    "parking_type": "underground"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00318",
+    "lat": 1.3332267,
+    "lon": 103.8492708
+   }
+  ],
   "category": "HDB Estate"
  },
  {
@@ -92635,7 +92780,9 @@
   "geocode_source": "hdb_official",
   "availability_key": "TP20",
   "sources": [
-   "hdb"
+   "hdb",
+   "google",
+   "osm"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -92658,6 +92805,19 @@
    "car_park_decks": "0",
    "gantry_height": "4.5",
    "car_park_basement": "N"
+  },
+  "merged_pins": [
+   {
+    "id": "GOOG_00317",
+    "lat": 1.3315743,
+    "lon": 103.843193
+   }
+  ],
+  "osm_info": {
+   "osm_id": "node/1800164423",
+   "access": "yes",
+   "fee": "yes",
+   "parking_type": "surface"
   },
   "ev": true,
   "ev_cp_ids": [
@@ -93474,7 +93634,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "TP52",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -93498,6 +93659,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00373",
+    "lat": 1.3407882,
+    "lon": 103.85509789999999
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R116931G-001",
@@ -94958,7 +95126,8 @@
   "availability_key": "TY2",
   "sources": [
    "hdb",
-   "google"
+   "google",
+   "osm"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
@@ -94983,6 +95152,19 @@
    "car_park_basement": "N"
   },
   "google_name": "Ty2",
+  "merged_pins": [
+   {
+    "id": "GOOG_00369",
+    "lat": 1.3375595999999998,
+    "lon": 103.7750265
+   }
+  ],
+  "osm_info": {
+   "osm_id": "way/1156974246",
+   "access": null,
+   "fee": null,
+   "parking_type": null
+  },
   "ev": true,
   "ev_cp_ids": [
    "R110296A-001",
@@ -96308,7 +96490,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "T39",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -96332,6 +96515,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00394",
+    "lat": 1.3463032,
+    "lon": 103.941193
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R115435Z-001",
@@ -96807,25 +96997,11 @@
   "geocode_source": "hdb_official",
   "availability_key": "T47L",
   "sources": [
-   "hdb",
-   "onemotoring"
+   "hdb"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.24 for 1st hr or part thereof; $1.12 for sub. \u00bd hr or p\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "6.00am-5.59am the next day: $3.56 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": null,
   "hdb_info": {
    "car_park_type": "SURFACE CAR PARK",
@@ -97139,25 +97315,11 @@
   "availability_key": "T55",
   "sources": [
    "hdb",
-   "google",
-   "onemotoring"
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "NO",
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.24 for 1st hr or part thereof; $1.12 for sub. \u00bd hr or p\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "6.00am-5.59am the next day: $3.56 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "hdb_info": {
    "car_park_type": "SURFACE CAR PARK",
@@ -98160,7 +98322,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "UA5",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -98184,6 +98347,13 @@
    "gantry_height": "5.4",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00325",
+    "lat": 1.3361405,
+    "lon": 103.880112
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R114526C-001",
@@ -99259,7 +99429,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "U22",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -99283,18 +99454,31 @@
    "gantry_height": "0",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00465",
+    "lat": 1.3607570999999998,
+    "lon": 103.74739129999999
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R101985G-001",
    "R101985G-002",
    "R101986R-001",
-   "R101986R-002"
+   "R101986R-002",
+   "R117141E-001",
+   "R117142K-001",
+   "R117143B-001",
+   "R117144F-001",
+   "R117145Z-001",
+   "R117147G-001"
   ],
-  "ev_total": 4,
+  "ev_total": 10,
   "ev_operators": [
    "COMFORTDELGRO ENGIE PTE. LTD."
   ],
-  "ev_max_power_kw": 3.7,
+  "ev_max_power_kw": 7.0,
   "category": "HDB Estate"
  },
  {
@@ -103170,7 +103354,8 @@
   "availability_key": "W182",
   "sources": [
    "hdb",
-   "osm"
+   "osm",
+   "google"
   ],
   "type": "MULTI-STOREY CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -103200,6 +103385,13 @@
    "fee": null,
    "parking_type": "multi-storey"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00637",
+    "lat": 1.4352813,
+    "lon": 103.7774372
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R104804B-001",
@@ -109592,7 +109784,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "Y12",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -109616,6 +109809,13 @@
    "gantry_height": "0",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00649",
+    "lat": 1.4359385999999998,
+    "lon": 103.83153089999999
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R104869C-001",
@@ -110022,7 +110222,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "Y19",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -110046,6 +110247,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00668",
+    "lat": 1.4404279000000002,
+    "lon": 103.8387898
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R104950Z-001",
@@ -110402,7 +110610,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "Y25",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -110426,6 +110635,13 @@
    "gantry_height": "4.5",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00599",
+    "lat": 1.417436,
+    "lon": 103.8314364
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R117032K-001",
@@ -111417,7 +111633,8 @@
   "geocode_source": "hdb_official",
   "availability_key": "Y4",
   "sources": [
-   "hdb"
+   "hdb",
+   "google"
   ],
   "type": "SURFACE CAR PARK",
   "free_parking": "SUN & PH FR 7AM-10.30PM",
@@ -111441,6 +111658,23 @@
    "gantry_height": "9.99",
    "car_park_basement": "N"
   },
+  "merged_pins": [
+   {
+    "id": "GOOG_00623",
+    "lat": 1.4310918,
+    "lon": 103.830922
+   },
+   {
+    "id": "GOOG_00650",
+    "lat": 1.432856,
+    "lon": 103.831298
+   },
+   {
+    "id": "GOOG_00651",
+    "lat": 1.4339883999999998,
+    "lon": 103.83008989999999
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R118340Z-001",
@@ -113385,6 +113619,13 @@
    "car_park_basement": "N"
   },
   "google_name": "Y7 (Surface Car Park)",
+  "merged_pins": [
+   {
+    "id": "GOOG_00622",
+    "lat": 1.4283080000000001,
+    "lon": 103.8280497
+   }
+  ],
   "ev": true,
   "ev_cp_ids": [
    "R115447B-001",
@@ -115291,21 +115532,18 @@
   "geocode_source": "ura",
   "availability_key": "B0001",
   "sources": [
-   "ura",
-   "lta"
+   "ura"
   ],
   "type": "STREET/URA",
   "free_parking": null,
   "rates": {
-   "category": "South & CBD",
+   "category": "HDB/URA standard (non-Central)",
    "rates": {
     "weekday_1": {
-     "raw": "0000-0700: $2.14 /30 mins. 0700-0000: $1.07 /30 mins.",
-     "per_half_hour": 2.14
-    },
-    "weekday_2": null,
-    "saturday": null,
-    "sunday_publicholiday": null
+     "raw": "$0.60 / 30 min (max $12/day)",
+     "subsequent_half_hour": 0.6,
+     "per_half_hour": 0.6
+    }
    }
   },
   "google_primary_type": null,
@@ -116106,27 +116344,17 @@
   "geocode_source": "ura",
   "availability_key": "B0084",
   "sources": [
-   "ura",
-   "lta"
+   "ura"
   ],
   "type": "STREET/URA",
   "free_parking": null,
   "rates": {
-   "category": "Hotels",
+   "category": "HDB/URA standard (Central Area)",
    "rates": {
     "weekday_1": {
-     "raw": "7am-5pm: Multi Storey Carpark - $2.50 for 1st hr; $1.50 for sub. \u00bd hr. Hotel Driveway - $6 for 1st hr; $2 for sub. \u00bd hr.",
-     "first_hour": 2.5,
-     "subsequent_half_hour": 1.5
-    },
-    "weekday_2": {
-     "raw": "Aft 5pm: Multi Storey Carpark - $2.50 per entry. Hotel Driveway - $6 per entry."
-    },
-    "saturday": {
-     "raw": "Charges same as wkdays but $2.50 per entry (Multi-Storey Carpark) & $6 per entry (Hotel Driveway) after 1pm."
-    },
-    "sunday_publicholiday": {
-     "raw": "Multi-Storey Carpark - $2.50 per entry. Hotel Driveway - $6 per entry."
+     "raw": "$1.20 / 30 min (max $20/day)",
+     "subsequent_half_hour": 1.2,
+     "per_half_hour": 1.2
     }
    }
   },
@@ -134850,28 +135078,17 @@
   "geocode_source": "ura",
   "availability_key": "S0087",
   "sources": [
-   "ura",
-   "lta"
+   "ura"
   ],
   "type": "STREET/URA",
   "free_parking": null,
   "rates": {
-   "category": "South & CBD",
+   "category": "HDB/URA standard (non-Central)",
    "rates": {
     "weekday_1": {
-     "raw": "6am-5pm: $2.20 for 1st hr; $1.10 for sub. \u00bd hr or part thereof",
-     "first_hour": 2.2,
-     "subsequent_half_hour": 1.1
-    },
-    "weekday_2": {
-     "raw": "Aft 5pm: $3.50 per entry"
-    },
-    "saturday": {
-     "raw": "Same as wkdays",
-     "same_as": "Same as wkdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "$3.50 per entry"
+     "raw": "$0.60 / 30 min (max $12/day)",
+     "subsequent_half_hour": 0.6,
+     "per_half_hour": 0.6
     }
    }
   },
@@ -140802,25 +141019,11 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm",
-   "onemotoring"
+   "osm"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.20 per hr based on per-15 minute charging or part there\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as weekdays"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -140840,25 +141043,11 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google",
-   "onemotoring"
+   "google"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.20 per hr based on per-15 minute charging or part there\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as weekdays"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "category": "Commercial/Private"
@@ -140874,23 +141063,19 @@
   "sources": [
    "google",
    "osm",
-   "onemotoring"
+   "manual"
   ],
   "type": null,
   "free_parking": null,
   "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
+   "category": "Indicative (curated)",
    "rates": {
     "weekday_1": {
-     "raw": "$2.20 per hr based on per-15 minute charging or part there\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as weekdays"
+     "raw": "$2.20/hr 7am-5pm, then $4/entry after 5pm (max $10/day) (indicative)"
     }
-   }
+   },
+   "source": "https://www.sentosa.com.sg/en/getting-to-sentosa/",
+   "checked": "2026-12-22"
   },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
@@ -140912,23 +141097,19 @@
   "availability_key": null,
   "sources": [
    "google",
-   "onemotoring"
+   "manual"
   ],
   "type": null,
   "free_parking": null,
   "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
+   "category": "Indicative (curated)",
    "rates": {
     "weekday_1": {
-     "raw": "$2.20 per hr based on per-15 minute charging or part there\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as weekdays"
+     "raw": "$2.20/hr 7am-5pm, then $4/entry after 5pm (max $10/day) (indicative)"
     }
-   }
+   },
+   "source": "https://www.sentosa.com.sg/en/getting-to-sentosa/",
+   "checked": "2026-12-22"
   },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
@@ -140969,25 +141150,11 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm",
-   "onemotoring"
+   "osm"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.20 per hr based on per-15 minute charging or part there\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as weekdays"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -141057,25 +141224,11 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google",
-   "onemotoring"
+   "google"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.20 per hr based on per-15 minute charging or part there\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as weekdays"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "category": "Commercial/Private"
@@ -141090,23 +141243,19 @@
   "availability_key": null,
   "sources": [
    "google",
-   "onemotoring"
+   "manual"
   ],
   "type": null,
   "free_parking": null,
   "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
+   "category": "Indicative (curated)",
    "rates": {
     "weekday_1": {
-     "raw": "$2.20 per hr based on per-15 minute charging or part there\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as weekdays"
+     "raw": "$6.50 1st hr, $1.10/30min, max $13.10 (Mon-Thu) (indicative)"
     }
-   }
+   },
+   "source": "https://www.rwsentosa.com/en/about/getting-here",
+   "checked": "2026-12-22"
   },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
@@ -141971,11 +142120,23 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm"
+   "osm",
+   "manual"
   ],
   "type": null,
   "free_parking": null,
-  "rates": null,
+  "rates": {
+   "category": "Free (checked)",
+   "rates": {
+    "weekday_1": {
+     "raw": "Free parking",
+     "subsequent_half_hour": 0.0,
+     "per_half_hour": 0.0
+    }
+   },
+   "source": "https://www.nparks.gov.sg/visit/parks/park-detail/telok-blangah-hill-park",
+   "checked": "2026-12-22"
+  },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -142049,11 +142210,21 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm"
+   "osm",
+   "manual"
   ],
   "type": null,
   "free_parking": null,
-  "rates": null,
+  "rates": {
+   "category": "Indicative (curated)",
+   "rates": {
+    "weekday_1": {
+     "raw": "$2.40/hr 7am-10pm, then $2.18/entry (Mon-Sat) (indicative)"
+    }
+   },
+   "source": "https://www.sgh.com.sg/patient-services/visiting-information/getting-to-sgh/carpark-and-fee",
+   "checked": "2026-12-22"
+  },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -142676,25 +142847,11 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google",
-   "onemotoring"
+   "google"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$2.24 for 1st hr or part thereof; $1.12 for sub. \u00bd hr or p\u2026 (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "6.00am-5.59am the next day: $3.56 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking",
   "google_place_id": null,
   "google_name": "IOI Central Boulevard Towers Carpark",
@@ -142911,31 +143068,11 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google",
-   "lta"
+   "google"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "South & CBD",
-   "rates": {
-    "weekday_1": {
-     "raw": "7am-6pm: $4.28 for 1st hr; $1.605 for sub. \u00bd hr",
-     "first_hour": 4.28,
-     "subsequent_half_hour": 1.605
-    },
-    "weekday_2": {
-     "raw": "Aft 6pm: $4.28 for 1st 2hrs; $1.605 for sub. hr"
-    },
-    "saturday": {
-     "raw": "$4.28 for 1st 2hrs; $1.605 for sub. hr"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as Saturday",
-     "same_as": "Same as Saturday"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "category": "Commercial/Private"
@@ -143089,22 +143226,11 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google",
-   "lta"
+   "google"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "East",
-   "rates": {
-    "weekday_1": {
-     "raw": "Daily free: 7am-11pm"
-    },
-    "weekday_2": null,
-    "saturday": null,
-    "sunday_publicholiday": null
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "ev": true,
@@ -143154,31 +143280,11 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google",
-   "lta"
+   "google"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "South & CBD",
-   "rates": {
-    "weekday_1": {
-     "raw": "6am-5pm: $2.00 for 1st hr; $1.00 for sub. \u00bd hr",
-     "first_hour": 2.0,
-     "subsequent_half_hour": 1.0
-    },
-    "weekday_2": {
-     "raw": "Aft 5pm: $3.00 per entry"
-    },
-    "saturday": {
-     "raw": "Same as wkdays",
-     "same_as": "Same as wkdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "$3.00 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "ev": true,
@@ -144827,31 +144933,6 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00147",
-  "name": "Q96",
-  "address": "Q96",
-  "lat": 1.2949304,
-  "lon": 103.8052967,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google",
-   "osm"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "osm_info": {
-   "osm_id": "node/1842170027",
-   "access": null,
-   "fee": null,
-   "parking_type": "surface"
-  },
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00148",
   "name": "Carpark Sherwood Rd",
   "address": "Carpark Sherwood Rd",
@@ -145338,11 +145419,36 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google"
+   "google",
+   "lta"
   ],
   "type": null,
   "free_parking": null,
-  "rates": null,
+  "rates": {
+   "category": "Hotels",
+   "rates": {
+    "weekday_1": {
+     "raw": "$3 for 1st hr; $1.50 for sub. \u00bd hr (2018 price)",
+     "first_hour": 3.0,
+     "subsequent_half_hour": 1.5
+    },
+    "weekday_2": {
+     "raw": "$3 for 1st hr; $1.50 for sub. \u00bd hr (2018 price)",
+     "first_hour": 3.0,
+     "subsequent_half_hour": 1.5
+    },
+    "saturday": {
+     "raw": "Same as wkdays",
+     "same_as": "Same as wkdays"
+    },
+    "sunday_publicholiday": {
+     "raw": "Same as wkdays",
+     "same_as": "Same as wkdays"
+    }
+   },
+   "as_of": 2018,
+   "checked": "2026-12-22"
+  },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "category": "Commercial/Private"
@@ -145607,11 +145713,11 @@
    "category": "Orchard Area",
    "rates": {
     "weekday_1": {
-     "raw": "7am-10.59pm:$2 for 1st hr or part thereof; $1.50 per sub. \u00bd hr or part thereof.",
+     "raw": "7am-10.59pm:$2 for 1st hr or part thereof; $1.50 per sub. \u00bd hr or part thereof. (2018 price)",
      "first_hour": 2.0
     },
     "weekday_2": {
-     "raw": "11pm-6.59am: $2 per \u00bd hr or part thereof."
+     "raw": "11pm-6.59am: $2 per \u00bd hr or part thereof. (2018 price)"
     },
     "saturday": {
      "raw": "Same as wkdays",
@@ -145621,7 +145727,9 @@
      "raw": "Same as wkdays",
      "same_as": "Same as wkdays"
     }
-   }
+   },
+   "as_of": 2018,
+   "checked": "2026-12-22"
   },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
@@ -146270,28 +146378,21 @@
   "availability_key": null,
   "sources": [
    "google",
-   "lta"
+   "onemotoring"
   ],
   "type": null,
   "free_parking": null,
   "rates": {
-   "category": "East",
+   "category": "Indicative (LTA OneMotoring guide)",
    "rates": {
     "weekday_1": {
-     "raw": "8am-6pm: $2.20 per hr",
-     "per_hour": 2.2,
-     "per_half_hour": 1.1
-    },
-    "weekday_2": {
-     "raw": "Aft 6pm: $6 per entry"
+     "raw": "$1.64 for the first 1 hour; $0.41 for sub. 15min (indicative)"
     },
     "saturday": {
-     "raw": "Same as wkdays",
-     "same_as": "Same as wkdays"
+     "raw": "Same as weekdays"
     },
     "sunday_publicholiday": {
-     "raw": "Same as wkdays",
-     "same_as": "Same as wkdays"
+     "raw": "Same as weekdays"
     }
    }
   },
@@ -146561,24 +146662,6 @@
   "category": "Mall"
  },
  {
-  "id": "GOOG_00200",
-  "name": "C5 (Surface Car Park)",
-  "address": "C5 (Surface Car Park)",
-  "lat": 1.3131456,
-  "lon": 103.7685501,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00201",
   "name": "Wilson Parking Singapore",
   "address": "Wilson Parking Singapore",
@@ -146842,19 +146925,22 @@
   "availability_key": null,
   "sources": [
    "google",
-   "lta"
+   "onemotoring"
   ],
   "type": null,
   "free_parking": null,
   "rates": {
-   "category": "Hotels",
+   "category": "Indicative (LTA OneMotoring guide)",
    "rates": {
     "weekday_1": {
-     "raw": "Daily: $3.20 for 1st 2hrs; $1.60 for sub. hr"
+     "raw": "$5.00 1st hr, $1.50/30min (indicative)"
     },
-    "weekday_2": null,
-    "saturday": null,
-    "sunday_publicholiday": null
+    "saturday": {
+     "raw": "Same as weekdays"
+    },
+    "sunday_publicholiday": {
+     "raw": "Same as weekdays"
+    }
    }
   },
   "google_primary_type": "parking_lot",
@@ -147690,67 +147776,6 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00240",
-  "name": "P14",
-  "address": "P14",
-  "lat": 1.3184527000000001,
-  "lon": 103.74901580000001,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00241",
-  "name": "C12 (Surface Car Park)",
-  "address": "C12 (Surface Car Park)",
-  "lat": 1.3209201,
-  "lon": 103.76750829999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google",
-   "osm"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "osm_info": {
-   "osm_id": "node/1559274099",
-   "access": null,
-   "fee": null,
-   "parking_type": null
-  },
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00242",
-  "name": "C7 (Surface Car Park)",
-  "address": "C7 (Surface Car Park)",
-  "lat": 1.3153891,
-  "lon": 103.76968049999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00243",
   "name": "Clc20 carpark",
   "address": "Clc20 carpark",
@@ -147778,31 +147803,11 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm",
-   "lta"
+   "osm"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "South & CBD",
-   "rates": {
-    "weekday_1": {
-     "raw": "7am-6pm: $4.28 for 1st hr; $1.605 for sub. \u00bd hr",
-     "first_hour": 4.28,
-     "subsequent_half_hour": 1.605
-    },
-    "weekday_2": {
-     "raw": "Aft 6pm: $4.28 for 1st 2hrs; $1.605 for sub. hr"
-    },
-    "saturday": {
-     "raw": "$4.28 for 1st 2hrs; $1.605 for sub. hr"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as Saturday",
-     "same_as": "Same as Saturday"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -148588,42 +148593,6 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00272",
-  "name": "EI3",
-  "address": "EI3",
-  "lat": 1.3184177,
-  "lon": 103.89692319999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00273",
-  "name": "CC4",
-  "address": "CC4",
-  "lat": 1.3248748,
-  "lon": 103.9213571,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00275",
   "name": "Bedok Community Centre Carpark",
   "address": "Bedok Community Centre Carpark",
@@ -148695,31 +148664,6 @@
   "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00278",
-  "name": "B16",
-  "address": "B16",
-  "lat": 1.3244566,
-  "lon": 103.9398496,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google",
-   "osm"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "osm_info": {
-   "osm_id": "way/659805307",
-   "access": null,
-   "fee": null,
-   "parking_type": "surface"
-  },
   "category": "Commercial/Private"
  },
  {
@@ -148858,35 +148802,11 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm",
-   "lta"
+   "osm"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "East",
-   "rates": {
-    "weekday_1": {
-     "raw": "$0.035 per min. Capped at $35 per 24hrs. (Limited parking spaces and on a first-come, first-served basis)",
-     "per_minute": 0.035,
-     "per_half_hour": 1.05
-    },
-    "weekday_2": {
-     "raw": "$0.035 per min. Capped at $35 per 24hrs.",
-     "per_minute": 0.035,
-     "per_half_hour": 1.05
-    },
-    "saturday": {
-     "raw": "$0.035 per min. Capped at $35 per 24hrs.",
-     "per_minute": 0.035,
-     "per_half_hour": 1.05
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as Saturday",
-     "same_as": "Same as Saturday"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -149307,31 +149227,11 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm",
-   "lta"
+   "osm"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "South & CBD",
-   "rates": {
-    "weekday_1": {
-     "raw": "7am-6pm: $4.28 for 1st hr; $1.605 for sub. \u00bd hr",
-     "first_hour": 4.28,
-     "subsequent_half_hour": 1.605
-    },
-    "weekday_2": {
-     "raw": "Aft 6pm: $4.28 for 1st 2hrs; $1.605 for sub. hr"
-    },
-    "saturday": {
-     "raw": "$4.28 for 1st 2hrs; $1.605 for sub. hr"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as Saturday",
-     "same_as": "Same as Saturday"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -149386,74 +149286,6 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00317",
-  "name": "TP20",
-  "address": "TP20",
-  "lat": 1.3315743,
-  "lon": 103.843193,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google",
-   "osm"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "osm_info": {
-   "osm_id": "node/1800164423",
-   "access": "yes",
-   "fee": "yes",
-   "parking_type": "surface"
-  },
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00318",
-  "name": "TP16",
-  "address": "TP16",
-  "lat": 1.3332267,
-  "lon": 103.8492708,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00320",
-  "name": "PP3",
-  "address": "PP3",
-  "lat": 1.3342821999999999,
-  "lon": 103.86703849999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google",
-   "osm"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "osm_info": {
-   "osm_id": "way/1507448954",
-   "access": null,
-   "fee": null,
-   "parking_type": "surface"
-  },
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00321",
   "name": "Ingensys Pte Ltd",
   "address": "Ingensys Pte Ltd",
@@ -149495,42 +149327,6 @@
   "address": "401 MacPherson Rd Garage",
   "lat": 1.3317568,
   "lon": 103.8793005,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00324",
-  "name": "M25",
-  "address": "M25",
-  "lat": 1.3248438999999999,
-  "lon": 103.8869714,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00325",
-  "name": "UA5",
-  "address": "UA5",
-  "lat": 1.3361405,
-  "lon": 103.880112,
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
@@ -149667,28 +149463,11 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google",
-   "lta"
+   "google"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "South & CBD",
-   "rates": {
-    "weekday_1": {
-     "raw": "7am-5pm: $3 per \u00bd hr"
-    },
-    "weekday_2": {
-     "raw": "Aft 5pm: $3 per entry"
-    },
-    "saturday": {
-     "raw": "Charges same as wkdays, but $3 per entry after 12pm"
-    },
-    "sunday_publicholiday": {
-     "raw": "$3 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "category": "Commercial/Private"
@@ -149723,31 +149502,6 @@
    "WES CARES ENERGY PTE. LTD."
   ],
   "ev_max_power_kw": 60.0,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00333",
-  "name": "EC2",
-  "address": "EC2",
-  "lat": 1.3232625,
-  "lon": 103.9031514,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google",
-   "osm"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "osm_info": {
-   "osm_id": "way/204610499",
-   "access": null,
-   "fee": null,
-   "parking_type": "surface"
-  },
   "category": "Commercial/Private"
  },
  {
@@ -149822,24 +149576,6 @@
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "category": "HDB Estate"
- },
- {
-  "id": "GOOG_00337",
-  "name": "B24",
-  "address": "B24",
-  "lat": 1.33226,
-  "lon": 103.9393678,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
  },
  {
   "id": "GOOG_00338",
@@ -150028,31 +149764,11 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google",
-   "lta"
+   "google"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "South & CBD",
-   "rates": {
-    "weekday_1": {
-     "raw": "6am-5pm: $2.20 for 1st hr; $1.10 for sub. \u00bd hr or part thereof",
-     "first_hour": 2.2,
-     "subsequent_half_hour": 1.1
-    },
-    "weekday_2": {
-     "raw": "Aft 5pm: $3.50 per entry"
-    },
-    "saturday": {
-     "raw": "Same as wkdays",
-     "same_as": "Same as wkdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "$3.50 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "google_name": "9 Changi Business Park Central 1 Garage",
@@ -150405,24 +150121,6 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00360",
-  "name": "Blks 525-527 (J28)",
-  "address": "Blks 525-527 (J28)",
-  "lat": 1.3474977,
-  "lon": 103.7155921,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00361",
   "name": "Carpark - Jurong East Sports Complex",
   "address": "Carpark - Jurong East Sports Complex",
@@ -150553,31 +150251,6 @@
   "category": "Mall"
  },
  {
-  "id": "GOOG_00369",
-  "name": "Ty2",
-  "address": "Ty2",
-  "lat": 1.3375595999999998,
-  "lon": 103.7750265,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google",
-   "osm"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "osm_info": {
-   "osm_id": "way/1156974246",
-   "access": null,
-   "fee": null,
-   "parking_type": null
-  },
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00370",
   "name": "CLTY2",
   "address": "CLTY2",
@@ -150651,24 +150324,6 @@
    "fee": null,
    "parking_type": "underground"
   },
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00373",
-  "name": "TP52",
-  "address": "TP52",
-  "lat": 1.3407882,
-  "lon": 103.85509789999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
   "category": "Commercial/Private"
  },
  {
@@ -150923,74 +150578,6 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00386",
-  "name": "B63",
-  "address": "B63",
-  "lat": 1.3379176,
-  "lon": 103.9217582,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google",
-   "osm"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "osm_info": {
-   "osm_id": "way/1153992872",
-   "access": null,
-   "fee": null,
-   "parking_type": "surface"
-  },
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00387",
-  "name": "B44",
-  "address": "B44",
-  "lat": 1.3335160000000001,
-  "lon": 103.9257777,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google",
-   "osm"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "osm_info": {
-   "osm_id": "way/385669077",
-   "access": "yes",
-   "fee": "yes",
-   "parking_type": "surface"
-  },
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00388",
-  "name": "B97",
-  "address": "B97",
-  "lat": 1.336172,
-  "lon": 103.92481319999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00389",
   "name": "Bedok Reservoir Carpark A",
   "address": "Bedok Reservoir Carpark A",
@@ -151080,24 +150667,6 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00394",
-  "name": "T39",
-  "address": "T39",
-  "lat": 1.3463032,
-  "lon": 103.941193,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00395",
   "name": "B38",
   "address": "B38",
@@ -151153,24 +150722,6 @@
     }
    }
   },
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00397",
-  "name": "SI13",
-  "address": "SI13",
-  "lat": 1.3429883,
-  "lon": 103.95679849999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "category": "Commercial/Private"
@@ -151793,42 +151344,6 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00425",
-  "name": "J40",
-  "address": "J40",
-  "lat": 1.3495298999999998,
-  "lon": 103.72206500000001,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00426",
-  "name": "Blks 530-536 (J30)",
-  "address": "Blks 530-536 (J30)",
-  "lat": 1.3496172,
-  "lon": 103.7157787,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00427",
   "name": "Block 548 Parking Lot",
   "address": "Block 548 Parking Lot",
@@ -152184,11 +151699,33 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google"
+   "google",
+   "lta"
   ],
   "type": null,
   "free_parking": null,
-  "rates": null,
+  "rates": {
+   "category": "Central, North & North East",
+   "rates": {
+    "weekday_1": {
+     "raw": "Mon-Fri: $1.30 for 1st hr; $0.65 for sub. \u00bd hr (2018 price)",
+     "first_hour": 1.3,
+     "subsequent_half_hour": 0.65
+    },
+    "weekday_2": null,
+    "saturday": {
+     "raw": "Sat, Sun / Ph: $1.40 for 1st hr; $0.70 for sub. \u00bd hr (2018 price)",
+     "first_hour": 1.4,
+     "subsequent_half_hour": 0.7
+    },
+    "sunday_publicholiday": {
+     "raw": "Same as Saturday",
+     "same_as": "Same as Saturday"
+    }
+   },
+   "as_of": 2018,
+   "checked": "2026-12-22"
+  },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "category": "Mall"
@@ -152212,65 +151749,11 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00444",
-  "name": "SE17",
-  "address": "SE17",
-  "lat": 1.3509449999999998,
-  "lon": 103.8686869,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00445",
   "name": "82 Boundary Rd Parking",
   "address": "82 Boundary Rd Parking",
   "lat": 1.3555975999999998,
   "lon": 103.8742606,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00446",
-  "name": "SE19",
-  "address": "SE19",
-  "lat": 1.3528807999999999,
-  "lon": 103.8734273,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00447",
-  "name": "SE16",
-  "address": "SE16",
-  "lat": 1.3536321,
-  "lon": 103.8669003,
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
@@ -152441,11 +151924,37 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm"
+   "osm",
+   "lta"
   ],
   "type": null,
   "free_parking": null,
-  "rates": null,
+  "rates": {
+   "category": "East",
+   "rates": {
+    "weekday_1": {
+     "raw": "$0.04 per min (2018 price)",
+     "per_minute": 0.04,
+     "per_half_hour": 1.2
+    },
+    "weekday_2": {
+     "raw": "$0.04 per min (2018 price)",
+     "per_minute": 0.04,
+     "per_half_hour": 1.2
+    },
+    "saturday": {
+     "raw": "$0.04 per min (2018 price)",
+     "per_minute": 0.04,
+     "per_half_hour": 1.2
+    },
+    "sunday_publicholiday": {
+     "raw": "Same as Saturday",
+     "same_as": "Same as Saturday"
+    }
+   },
+   "as_of": 2018,
+   "checked": "2026-12-22"
+  },
   "google_primary_type": "parking_garage",
   "google_place_id": null,
   "osm_info": {
@@ -152466,11 +151975,37 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm"
+   "osm",
+   "lta"
   ],
   "type": null,
   "free_parking": null,
-  "rates": null,
+  "rates": {
+   "category": "East",
+   "rates": {
+    "weekday_1": {
+     "raw": "$0.04 per min (2018 price)",
+     "per_minute": 0.04,
+     "per_half_hour": 1.2
+    },
+    "weekday_2": {
+     "raw": "$0.04 per min (2018 price)",
+     "per_minute": 0.04,
+     "per_half_hour": 1.2
+    },
+    "saturday": {
+     "raw": "$0.04 per min (2018 price)",
+     "per_minute": 0.04,
+     "per_half_hour": 1.2
+    },
+    "sunday_publicholiday": {
+     "raw": "Same as Saturday",
+     "same_as": "Same as Saturday"
+    }
+   },
+   "as_of": 2018,
+   "checked": "2026-12-22"
+  },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -152490,11 +152025,37 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google"
+   "google",
+   "lta"
   ],
   "type": null,
   "free_parking": null,
-  "rates": null,
+  "rates": {
+   "category": "East",
+   "rates": {
+    "weekday_1": {
+     "raw": "$0.04 per min (2018 price)",
+     "per_minute": 0.04,
+     "per_half_hour": 1.2
+    },
+    "weekday_2": {
+     "raw": "$0.04 per min (2018 price)",
+     "per_minute": 0.04,
+     "per_half_hour": 1.2
+    },
+    "saturday": {
+     "raw": "$0.04 per min (2018 price)",
+     "per_minute": 0.04,
+     "per_half_hour": 1.2
+    },
+    "sunday_publicholiday": {
+     "raw": "Same as Saturday",
+     "same_as": "Same as Saturday"
+    }
+   },
+   "as_of": 2018,
+   "checked": "2026-12-22"
+  },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "category": "Commercial/Private"
@@ -152627,25 +152188,11 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm",
-   "onemotoring"
+   "osm"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "Indicative (LTA OneMotoring guide)",
-   "rates": {
-    "weekday_1": {
-     "raw": "$1.53 1st hr, $0.38/15min (indicative)"
-    },
-    "saturday": {
-     "raw": "Same as weekdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "Same as weekdays"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -152654,56 +152201,6 @@
    "fee": null,
    "parking_type": "surface"
   },
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00464",
-  "name": "Bbm9",
-  "address": "Bbm9",
-  "lat": 1.363918,
-  "lon": 103.751823,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00465",
-  "name": "U22",
-  "address": "U22",
-  "lat": 1.3607570999999998,
-  "lon": 103.74739129999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "ev": true,
-  "ev_cp_ids": [
-   "R117141E-001",
-   "R117142K-001",
-   "R117143B-001",
-   "R117144F-001",
-   "R117145Z-001",
-   "R117147G-001"
-  ],
-  "ev_total": 6,
-  "ev_operators": [
-   "COMFORTDELGRO ENGIE PTE. LTD."
-  ],
-  "ev_max_power_kw": 7.0,
   "category": "Commercial/Private"
  },
  {
@@ -152940,24 +152437,6 @@
   "category": "Mall"
  },
  {
-  "id": "GOOG_00476",
-  "name": "A38 Surface Car Park ( EPS by CBM)",
-  "address": "A38 Surface Car Park ( EPS by CBM)",
-  "lat": 1.3652313999999999,
-  "lon": 103.85306519999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00477",
   "name": "Carpark AMA36",
   "address": "Carpark AMA36",
@@ -152999,42 +152478,6 @@
   "address": "Car Park",
   "lat": 1.3675131999999999,
   "lon": 103.8902409,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00482",
-  "name": "HG36",
-  "address": "HG36",
-  "lat": 1.3657921,
-  "lon": 103.8884884,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00484",
-  "name": "NT3",
-  "address": "NT3",
-  "lat": 1.3634445,
-  "lon": 103.9347373,
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
@@ -153223,24 +152666,6 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00498",
-  "name": "CK74",
-  "address": "CK74",
-  "lat": 1.3744652,
-  "lon": 103.7425722,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00499",
   "name": "Keat Hong LRT Station Open Space Carpark",
   "address": "Keat Hong LRT Station Open Space Carpark",
@@ -153318,11 +152743,23 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm"
+   "osm",
+   "manual"
   ],
   "type": null,
   "free_parking": null,
-  "rates": null,
+  "rates": {
+   "category": "Free (checked)",
+   "rates": {
+    "weekday_1": {
+     "raw": "Free parking",
+     "subsequent_half_hour": 0.0,
+     "per_half_hour": 0.0
+    }
+   },
+   "source": "https://www.nparks.gov.sg/visit/parks/park-detail/upper-peirce-reservoir-park",
+   "checked": "2026-12-22"
+  },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -153377,47 +152814,11 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00507",
-  "name": "A77",
-  "address": "A77",
-  "lat": 1.3755849999999998,
-  "lon": 103.84058610000001,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00508",
   "name": "Block 113, 114,118 Car Park",
   "address": "Block 113, 114,118 Car Park",
   "lat": 1.3721094,
   "lon": 103.8360877,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00509",
-  "name": "A67",
-  "address": "A67",
-  "lat": 1.3791649,
-  "lon": 103.83705300000001,
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
@@ -153440,31 +152841,11 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm",
-   "lta"
+   "osm"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "South & CBD",
-   "rates": {
-    "weekday_1": {
-     "raw": "6am-5pm: $2.20 for 1st hr; $1.10 for sub. \u00bd hr or part thereof",
-     "first_hour": 2.2,
-     "subsequent_half_hour": 1.1
-    },
-    "weekday_2": {
-     "raw": "Aft 5pm: $3.50 per entry"
-    },
-    "saturday": {
-     "raw": "Same as wkdays",
-     "same_as": "Same as wkdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "$3.50 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "google_name": "Car Park 2",
@@ -153547,58 +152928,13 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google",
-   "lta"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": {
-   "category": "South & CBD",
-   "rates": {
-    "weekday_1": {
-     "raw": "6am-5pm: $2.20 for 1st hr; $1.10 for sub. \u00bd hr or part thereof",
-     "first_hour": 2.2,
-     "subsequent_half_hour": 1.1
-    },
-    "weekday_2": {
-     "raw": "Aft 5pm: $3.50 per entry"
-    },
-    "saturday": {
-     "raw": "Same as wkdays",
-     "same_as": "Same as wkdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "$3.50 per entry"
-    }
-   }
-  },
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00514",
-  "name": "A47",
-  "address": "A47",
-  "lat": 1.3701854999999998,
-  "lon": 103.85850669999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google",
-   "osm"
+   "google"
   ],
   "type": null,
   "free_parking": null,
   "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
-  "osm_info": {
-   "osm_id": "way/1235203385",
-   "access": null,
-   "fee": null,
-   "parking_type": "surface"
-  },
   "category": "Commercial/Private"
  },
  {
@@ -153654,24 +152990,6 @@
   "google_primary_type": "parking",
   "google_place_id": null,
   "category": "HDB Estate"
- },
- {
-  "id": "GOOG_00518",
-  "name": "HG30",
-  "address": "HG30",
-  "lat": 1.3713826999999998,
-  "lon": 103.8968105,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
  },
  {
   "id": "GOOG_00519",
@@ -153805,31 +153123,11 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google",
-   "lta"
+   "google"
   ],
   "type": null,
   "free_parking": null,
-  "rates": {
-   "category": "South & CBD",
-   "rates": {
-    "weekday_1": {
-     "raw": "6am-5pm: $2.20 for 1st hr; $1.10 for sub. \u00bd hr or part thereof",
-     "first_hour": 2.2,
-     "subsequent_half_hour": 1.1
-    },
-    "weekday_2": {
-     "raw": "Aft 5pm: $3.50 per entry"
-    },
-    "saturday": {
-     "raw": "Same as wkdays",
-     "same_as": "Same as wkdays"
-    },
-    "sunday_publicholiday": {
-     "raw": "$3.50 per entry"
-    }
-   }
-  },
+  "rates": null,
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "category": "Commercial/Private"
@@ -154653,11 +153951,23 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm"
+   "osm",
+   "manual"
   ],
   "type": null,
   "free_parking": null,
-  "rates": null,
+  "rates": {
+   "category": "Free (checked)",
+   "rates": {
+    "weekday_1": {
+     "raw": "Free parking",
+     "subsequent_half_hour": 0.0,
+     "per_half_hour": 0.0
+    }
+   },
+   "source": "https://www.nparks.gov.sg/visit/parks/park-detail/upper-seletar-reservoir-park",
+   "checked": "2026-12-22"
+  },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -154899,21 +154209,22 @@
   "sources": [
    "google",
    "osm",
-   "lta"
+   "onemotoring"
   ],
   "type": null,
   "free_parking": null,
   "rates": {
-   "category": "Singapore Attractions",
+   "category": "Indicative (LTA OneMotoring guide)",
    "rates": {
     "weekday_1": {
-     "raw": "Daily: $3 for 1st hr; $2 sub. hr or part thereof. 4th hour onwards: $8.00 flat rate (maximum)",
-     "first_hour": 3.0,
-     "subsequent_half_hour": 2.0
+     "raw": "$3 for 1st hour; sub. $2/hour (capped at $10/entry) (indicative)"
     },
-    "weekday_2": null,
-    "saturday": null,
-    "sunday_publicholiday": null
+    "saturday": {
+     "raw": "Same as weekdays"
+    },
+    "sunday_publicholiday": {
+     "raw": "Same as weekdays"
+    }
    }
   },
   "google_primary_type": "parking_garage",
@@ -155233,24 +154544,6 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00599",
-  "name": "Y25 (Surface Car Park)",
-  "address": "Y25 (Surface Car Park)",
-  "lat": 1.417436,
-  "lon": 103.8314364,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00601",
   "name": "Rower\u2019s Bay Park Nearest Public Carpark",
   "address": "Rower\u2019s Bay Park Nearest Public Carpark",
@@ -155430,42 +154723,6 @@
   "category": "Commercial/Private"
  },
  {
-  "id": "GOOG_00622",
-  "name": "Y7",
-  "address": "Y7",
-  "lat": 1.4283080000000001,
-  "lon": 103.8280497,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00623",
-  "name": "Y4 (Surface Car Park)",
-  "address": "Y4 (Surface Car Park)",
-  "lat": 1.4310918,
-  "lon": 103.830922,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00624",
   "name": "Northpoint City (South Wing) Carpark Entrance",
   "address": "Northpoint City (South Wing) Carpark Entrance",
@@ -155578,11 +154835,23 @@
   "availability_key": null,
   "sources": [
    "google",
-   "osm"
+   "osm",
+   "manual"
   ],
   "type": null,
   "free_parking": null,
-  "rates": null,
+  "rates": {
+   "category": "Free (checked)",
+   "rates": {
+    "weekday_1": {
+     "raw": "Free parking",
+     "subsequent_half_hour": 0.0,
+     "per_half_hour": 0.0
+    }
+   },
+   "source": "https://www.nparks.gov.sg/visit/parks/park-detail/kranji-reservoir-park",
+   "checked": "2026-12-22"
+  },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "osm_info": {
@@ -155715,24 +154984,6 @@
    "ST ENGINEERING URBAN SOLUTIONS LTD."
   ],
   "ev_max_power_kw": 120.0,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00637",
-  "name": "W182",
-  "address": "W182",
-  "lat": 1.4352813,
-  "lon": 103.7774372,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
   "category": "Commercial/Private"
  },
  {
@@ -155969,60 +155220,6 @@
   "category": "Mall"
  },
  {
-  "id": "GOOG_00649",
-  "name": "Y12 (Surface Car Park)",
-  "address": "Y12 (Surface Car Park)",
-  "lat": 1.4359385999999998,
-  "lon": 103.83153089999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00650",
-  "name": "Y4 (Surface Car Park)",
-  "address": "Y4 (Surface Car Park)",
-  "lat": 1.432856,
-  "lon": 103.831298,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
-  "id": "GOOG_00651",
-  "name": "Y4 (Surface Car Park)",
-  "address": "Y4 (Surface Car Park)",
-  "lat": 1.4339883999999998,
-  "lon": 103.83008989999999,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
- },
- {
   "id": "GOOG_00652",
   "name": "Deepak",
   "address": "Deepak",
@@ -156109,11 +155306,37 @@
   "geocode_source": "google",
   "availability_key": null,
   "sources": [
-   "google"
+   "google",
+   "lta"
   ],
   "type": null,
   "free_parking": null,
-  "rates": null,
+  "rates": {
+   "category": "Central, North & North East",
+   "rates": {
+    "weekday_1": {
+     "raw": "0700-2230: $0.0167 /min (2018 price)",
+     "per_minute": 0.0167,
+     "per_half_hour": 0.501
+    },
+    "weekday_2": {
+     "raw": "2230-0700: $0.0167 /min ;(Capped at $4.00) (2018 price)",
+     "per_minute": 0.0167,
+     "per_half_hour": 0.501
+    },
+    "saturday": {
+     "raw": "Same as wkdays",
+     "same_as": "Same as wkdays"
+    },
+    "sunday_publicholiday": {
+     "raw": "0700-2230: Free Parking, 2230-0700: $0.0167/min (Capped at $4.00) (2018 price)",
+     "per_minute": 0.0167,
+     "per_half_hour": 0.501
+    }
+   },
+   "as_of": 2018,
+   "checked": "2026-12-22"
+  },
   "google_primary_type": "parking_lot",
   "google_place_id": null,
   "ev": true,
@@ -156302,24 +155525,6 @@
    "parking_type": null
   },
   "category": "Mall"
- },
- {
-  "id": "GOOG_00668",
-  "name": "Y19 (Surface Car Park)",
-  "address": "Y19 (Surface Car Park)",
-  "lat": 1.4404279000000002,
-  "lon": 103.8387898,
-  "geocode_source": "google",
-  "availability_key": null,
-  "sources": [
-   "google"
-  ],
-  "type": null,
-  "free_parking": null,
-  "rates": null,
-  "google_primary_type": "parking_lot",
-  "google_place_id": null,
-  "category": "Commercial/Private"
  },
  {
   "id": "GOOG_00705",

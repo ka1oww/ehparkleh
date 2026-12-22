@@ -123,7 +123,8 @@ When you answer:
 - Say the label and time with every count, for example "86 lots free (Live, read 6.20pm)". Live is current, Recent is a few minutes old, Saved is older and may be wrong now. Each `summary` is written to be passed on.
 - `free` is null when there is no count. Say there is no live count. Never say it has zero lots or is full.
 - `forecast` is the lots expected on arrival, at most about 2 hours ahead and for HDB car parks only. If `arrival.forecast_possible` is false, tell the person no forecast is available that far ahead, and do not present the counts now as the counts then.
-- A price or rule marked unknown is unknown: do not fill it in."""
+- A price or rule marked unknown is unknown: do not fill it in. A price that names its year, such as "(2018 price)", is old: say so.
+- When a price has `season_only` true, tell the person it is for season parking holders, and offer another car park."""
 
 DETAILS_DESCRIPTION = """Get one car park's prices, live lot count, EV charging, car wash and map links.
 
@@ -155,6 +156,9 @@ class LotForecast(BaseModel):
 
 class Price(BaseModel):
     known: bool
+    season_only: bool = Field(
+        description="True means HDB lists season parking only: no short-term parking for visitors."
+    )
     weekday: Optional[str]
     weekday_other_hours: Optional[str] = Field(description="A second weekday price, usually the evening one.")
     saturday: Optional[str] = Field(description="Null means EhParkLeh has no separate Saturday price.")
@@ -760,9 +764,10 @@ def _price(card: dict, rates: Optional[dict]) -> Price:
     # The free hours come as "SUN & PH FR 7AM-10.30PM".
     parts += [f"Free hours: {info}"] if free == "yes" else []
     if not rate["known"]:
-        parts.insert(0, "Price not published")
+        parts.insert(0, rate["summary"] if rate["season_only"] else "Price not published")
     return Price(
         known=rate["known"],
+        season_only=rate["season_only"],
         weekday=weekday,
         weekday_other_hours=other,
         saturday=saturday,

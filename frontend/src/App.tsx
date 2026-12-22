@@ -20,7 +20,7 @@ import { useRecentSearches } from './useRecentSearches'
 import { InstallLink, InstallPrompt } from '@/components/InstallPrompt'
 import { readInstallPromptShown } from './useInstallPrompt'
 import { activeFilterLabel } from './filterLabel'
-import { priceValue } from './pricing'
+import { noPriceText, priceValue } from './pricing'
 import { compareBestBet } from './bestBet'
 import { estimateArrival } from './arrival'
 import { fetchForecasts, type ForecastRequest } from './forecast'
@@ -198,7 +198,9 @@ function savedInputFor(entry: ParkingEntry): SavedCarparkInput {
       total: null,
     }
   }
-  const parts = [entry.category, entry.rate.known ? entry.rate.summary : null].filter(Boolean)
+  const { rate } = entry
+  const price = rate.known ? rate.summary : rate.season_only ? noPriceText(rate) : null
+  const parts = [entry.category, price].filter(Boolean)
   return {
     id: entry.id,
     title: entry.address,

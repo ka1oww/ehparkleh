@@ -33,6 +33,10 @@ export interface ResolvedRate {
   weekday_raw: string | null
   saturday_raw: string | null
   sunday_ph_raw: string | null
+  /** HDB lists no short-term parking here and there is no rate to show. */
+  season_only?: boolean
+  /** The year of a price known to be old. `summary` says it too. */
+  as_of?: number | null
 }
 
 /**
