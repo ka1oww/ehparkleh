@@ -22,6 +22,7 @@ from restricted import RestrictedDataError, load_restricted_areas
 import arrival_forecast
 import forecast_core
 import telegram_bot as tg
+import voice_notes
 import trip_watch
 
 # One definition of the cross-layer dedup radius for the build and the live
@@ -2403,7 +2404,10 @@ def start_telegram_bot() -> tuple[Optional[tg.Bot], list[asyncio.Task]]:
         card_at=_telegram_card_at,
         names=_telegram_names(),
         watch_nearby=_trip_watch_nearby,
+        fetch_file=api.download,
+        transcribe=voice_notes.from_env(lambda: _upstream_client),
     )
+    logger.info("telegram voice configured=%s", bot.transcribe is not None)
     tasks = [asyncio.create_task(bot.run(), name="telegram-trips")]
     base = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
     if base.startswith("https://"):
