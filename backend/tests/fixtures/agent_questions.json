@@ -1,0 +1,636 @@
+{
+ "about": "20 questions a driver might ask an assistant, the tool call each should lead to, and the facts the answer must hold. The world is made up around real car parks. Used by test_agent_questions.py; see docs/agent-tools.md.",
+ "world": {
+  "now": "2026-12-22T18:21:00+08:00",
+  "places": {
+   "Bishan MRT Station": [
+    {
+     "SEARCHVAL": "BISHAN MRT STATION",
+     "BLK_NO": "17",
+     "ROAD_NAME": "BISHAN PLACE",
+     "BUILDING": "BISHAN MRT STATION",
+     "ADDRESS": "17 BISHAN PLACE BISHAN MRT STATION SINGAPORE 579842",
+     "POSTAL": "579842",
+     "LATITUDE": "1.35101889777846",
+     "LONGITUDE": "103.8500572086081"
+    }
+   ],
+   "Bishan": [
+    {
+     "SEARCHVAL": "BISHAN - ANG MO KIO PARK (POND GARDENS)",
+     "BLK_NO": "NIL",
+     "ROAD_NAME": "NIL",
+     "BUILDING": "BISHAN - ANG MO KIO PARK (POND GARDENS)",
+     "ADDRESS": "BISHAN - ANG MO KIO PARK (POND GARDENS)",
+     "POSTAL": "NIL",
+     "LATITUDE": "1.365170695914691",
+     "LONGITUDE": "103.8362982266298"
+    },
+    {
+     "SEARCHVAL": "BISHAN 8",
+     "BLK_NO": "61",
+     "ROAD_NAME": "BISHAN STREET 21",
+     "BUILDING": "BISHAN 8",
+     "ADDRESS": "61 BISHAN STREET 21 BISHAN 8 SINGAPORE 574044",
+     "POSTAL": "574044",
+     "LATITUDE": "1.349180338466708",
+     "LONGITUDE": "103.8467025723217"
+    }
+   ],
+   "Junction 8": [
+    {
+     "SEARCHVAL": "JUNCTION 8",
+     "BLK_NO": "9",
+     "ROAD_NAME": "BISHAN PLACE",
+     "BUILDING": "JUNCTION 8",
+     "ADDRESS": "9 BISHAN PLACE JUNCTION 8 SINGAPORE 579837",
+     "POSTAL": "579837",
+     "LATITUDE": "1.350481253450499",
+     "LONGITUDE": "103.848760473211"
+    }
+   ],
+   "Orchard MRT Station": [
+    {
+     "SEARCHVAL": "ORCHARD MRT STATION (NS22)",
+     "BLK_NO": "437",
+     "ROAD_NAME": "ORCHARD ROAD",
+     "BUILDING": "ORCHARD MRT STATION (NS22)",
+     "ADDRESS": "437 ORCHARD ROAD ORCHARD MRT STATION (NS22) SINGAPORE 238878",
+     "POSTAL": "238878",
+     "LATITUDE": "1.303980136817154",
+     "LONGITUDE": "103.8322452443746"
+    }
+   ],
+   "520123": [
+    {
+     "SEARCHVAL": "123 SIMEI STREET 1 SINGAPORE 520123",
+     "BLK_NO": "123",
+     "ROAD_NAME": "SIMEI STREET 1",
+     "BUILDING": "NIL",
+     "ADDRESS": "123 SIMEI STREET 1 SINGAPORE 520123",
+     "POSTAL": "520123",
+     "LATITUDE": "1.345306618358452",
+     "LONGITUDE": "103.9531879561585"
+    }
+   ]
+  },
+  "forecast_covers": [
+   "BE23",
+   "BE20",
+   "BE19",
+   "BE4",
+   "SI4",
+   "SI5",
+   "BE3"
+  ],
+  "hdb_free_and_total": {
+   "BE23": [
+    186,
+    563
+   ],
+   "BE20": [
+    0,
+    180
+   ],
+   "BE19": [
+    60,
+    380
+   ],
+   "BE4": [
+    120,
+    400
+   ],
+   "BE25": [
+    40,
+    200
+   ],
+   "BE13": [
+    12,
+    150
+   ],
+   "SI4": [
+    55,
+    300
+   ],
+   "SI5": [
+    9,
+    250
+   ],
+   "SIM2": [
+    0,
+    0
+   ],
+   "SI14": [
+    20,
+    100
+   ],
+   "SI3": [
+    3,
+    80
+   ],
+   "BE3": [
+    300,
+    400
+   ],
+   "BE3R": [
+    70,
+    200
+   ],
+   "A11": [
+    25,
+    200
+   ]
+  },
+  "ev_points": {
+   "R123150G-001": "1",
+   "R123151R-001": "1",
+   "R123152D-001": "0",
+   "R127043D-001": "0",
+   "R127044H-001": "0",
+   "R127045A-001": "0",
+   "R119382H-001": "0",
+   "R119383A-001": "1",
+   "R119384E-001": "100",
+   "R120794C-001": "0",
+   "R120795G-001": "0",
+   "R120796R-001": "0",
+   "R120797D-001": "0",
+   "R120798H-001": "0",
+   "R120799A-001": "0",
+   "R120800D-001": "0",
+   "R120801H-001": "0",
+   "R120802A-001": "0",
+   "R126657B-001": "0",
+   "R126658F-001": "0",
+   "R106749F-001": "1",
+   "R106750K-001": "1",
+   "R106751B-001": "1",
+   "R124121C-001": "0",
+   "R124122G-001": "0",
+   "R124123R-001": "1"
+  },
+  "datamall": [
+   {
+    "CarParkID": "9",
+    "Area": "Orchard",
+    "Development": "ION Orchard",
+    "Location": "1.30418 103.83186",
+    "AvailableLots": 260,
+    "LotType": "C",
+    "Agency": "LTA"
+   },
+   {
+    "CarParkID": "9",
+    "Area": "Orchard",
+    "Development": "ION Orchard",
+    "Location": "1.30418 103.83186",
+    "AvailableLots": 31,
+    "LotType": "Y",
+    "Agency": "LTA"
+   },
+   {
+    "CarParkID": "11",
+    "Area": "Orchard",
+    "Development": "Wisma Atria",
+    "Location": "1.30334 103.83394",
+    "AvailableLots": 0,
+    "LotType": "C",
+    "Agency": "LTA"
+   }
+  ]
+ },
+ "questions": [
+  {
+   "question": "Where can I park near Bishan for dinner on Saturday, with EV charging?",
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Bishan MRT Station",
+    "arrive_at": "2026-12-26T19:00:00+08:00",
+    "ev_charging": true
+   },
+   "facts": {
+    "now": "Tue 22 Dec 2026, 6.21pm",
+    "arrival.time": "Sat 26 Dec 2026, 7.00pm",
+    "arrival.forecast_possible": false,
+    "carparks[*].id": [
+     "BE23",
+     "BE19",
+     "BE25",
+     "BE4",
+     "BE13"
+    ],
+    "carparks[*].ev_charging.listed": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "carparks[*].forecast.status": [
+     "too_far_ahead",
+     "too_far_ahead",
+     "too_far_ahead",
+     "too_far_ahead",
+     "too_far_ahead"
+    ],
+    "carparks[*].forecast.free": [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "carparks[*].lots.freshness": [
+     "Live",
+     "Live",
+     "Live",
+     "Live",
+     "Live"
+    ]
+   },
+   "says": [
+    "No forecast is available for Sat 26 Dec 2026, 7.00pm",
+    "The lot counts here are for now, not for that time",
+    "186 of 563 lots free (Live, read 6.21pm)."
+   ]
+  },
+  {
+   "question": "Any parking near Junction 8 now?",
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Junction 8",
+    "limit": 3
+   },
+   "facts": {
+    "searched.name": "Junction 8",
+    "carparks[*].id": [
+     "BE23",
+     "BE19",
+     "BE4"
+    ],
+    "carparks[*].lots.free": [
+     186,
+     60,
+     120
+    ],
+    "carparks[*].lots.read_at": [
+     "Tue 22 Dec 2026, 6.21pm",
+     "Tue 22 Dec 2026, 6.21pm",
+     "Tue 22 Dec 2026, 6.21pm"
+    ]
+   },
+   "says": [
+    "60 of 380 lots free (Live, read 6.21pm)."
+   ]
+  },
+  {
+   "question": "List everything near Bishan MRT, full ones too.",
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Bishan MRT Station",
+    "limit": 10
+   },
+   "facts": {
+    "total_found": 10,
+    "carparks[*].id": [
+     "BE23",
+     "BE19",
+     "BE25",
+     "BE4",
+     "BE13",
+     "BE12",
+     "GOOG_00436",
+     "ura_J0015",
+     "GOOG_00437",
+     "BE20"
+    ],
+    "carparks[*].lots.free": [
+     186,
+     60,
+     40,
+     120,
+     12,
+     null,
+     null,
+     null,
+     null,
+     0
+    ]
+   },
+   "says": [
+    "No live count for this car park.",
+    "0 of 180 lots free (Live, read 6.21pm)."
+   ]
+  },
+  {
+   "question": "Where to park at 520123?",
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "520123"
+   },
+   "facts": {
+    "searched.name": "Blk 123 Simei St 1",
+    "carparks[*].id": [
+     "SI4",
+     "SI5",
+     "SI14",
+     "SI3",
+     "SIM2"
+    ],
+    "carparks[4].lots.free": null,
+    "carparks[4].lots.freshness": null
+   },
+   "says": []
+  },
+  {
+   "question": "I'm at 1.3040, 103.8322. Which mall has lots?",
+   "tool": "find_carparks",
+   "arguments": {
+    "latitude": 1.304,
+    "longitude": 103.8322,
+    "category": "Mall"
+   },
+   "facts": {
+    "carparks[0].name": "ION Orchard",
+    "carparks[0].lots.free": 260,
+    "carparks[0].lots.total": null,
+    "carparks[0].lots.freshness": "Live",
+    "carparks[4].name": "Wisma Atria",
+    "carparks[4].lots.free": 0,
+    "carparks[1].lots.free": null
+   },
+   "says": [
+    "260 lots free (Live, read 6.21pm)."
+   ]
+  },
+  {
+   "question": "I'll reach Bishan at 7.30pm tonight. Will there still be space?",
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Bishan MRT Station",
+    "arrive_at": "2026-12-22T19:30:00+08:00",
+    "limit": 3
+   },
+   "facts": {
+    "arrival.assumed": false,
+    "arrival.forecast_possible": true,
+    "carparks[0].forecast": {
+     "status": "available",
+     "free": 130,
+     "low": 73,
+     "high": 214,
+     "for_time": "Tue 22 Dec 2026, 7.30pm",
+     "summary": "About 130 lots expected at Tue 22 Dec 2026, 7.30pm (forecast, likely 73 to 214)."
+    },
+    "carparks[2].forecast.status": "not_covered",
+    "carparks[2].forecast.free": null
+   },
+   "says": []
+  },
+  {
+   "question": "What about 10pm tonight near Bishan?",
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Bishan MRT Station",
+    "arrive_at": "2026-12-22T22:00:00",
+    "limit": 2
+   },
+   "facts": {
+    "arrival.time": "Tue 22 Dec 2026, 10.00pm",
+    "arrival.forecast_possible": false,
+    "carparks[*].forecast.status": [
+     "too_far_ahead",
+     "too_far_ahead"
+    ]
+   },
+   "says": [
+    "EhParkLeh forecasts about 2 hours ahead at most"
+   ]
+  },
+  {
+   "question": "Where is parking free on Sundays near Simei?",
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "520123",
+    "free_sunday_ph": true
+   },
+   "facts": {
+    "carparks[*].id": [
+     "SI4",
+     "SI5",
+     "SI3",
+     "SIM2"
+    ],
+    "carparks[*].price.free_sunday_and_public_holiday": [
+     "yes",
+     "yes",
+     "yes",
+     "yes"
+    ]
+   },
+   "says": [
+    "Free hours: SUN & PH FR 7AM-10.30PM."
+   ]
+  },
+  {
+   "question": "I want to wash my car near Bishan.",
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Bishan MRT Station",
+    "car_wash": true
+   },
+   "facts": {
+    "total_found": 1,
+    "carparks[0].id": "BE13",
+    "carparks[0].car_wash": {
+     "listed": true,
+     "operator": "QE Car Care"
+    }
+   },
+   "says": [
+    "1 car park matches within 1000 m."
+   ]
+  },
+  {
+   "question": "Is there street parking near Orchard MRT?",
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Orchard MRT Station",
+    "category": "Street"
+   },
+   "facts": {
+    "carparks[*].name": [
+     "Claymore Road"
+    ],
+    "carparks[0].lots.free": null,
+    "carparks[0].forecast.status": "not_covered"
+   },
+   "says": [
+    "No live count for this car park. It may have lots or be full: EhParkLeh cannot tell."
+   ]
+  },
+  {
+   "question": "Somewhere near Bishan MRT that isn't full, please.",
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Bishan MRT Station",
+    "hide_full": true,
+    "limit": 10
+   },
+   "facts": {
+    "total_found": 9,
+    "carparks[*].id": [
+     "BE23",
+     "BE19",
+     "BE25",
+     "BE4",
+     "BE13",
+     "BE12",
+     "GOOG_00436",
+     "ura_J0015",
+     "GOOG_00437"
+    ]
+   },
+   "says": []
+  },
+  {
+   "question": "Any car park within 100 m of Bishan MRT?",
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Bishan MRT Station",
+    "radius_m": 100
+   },
+   "facts": {
+    "total_found": 0,
+    "carparks": []
+   },
+   "says": [
+    "EhParkLeh lists no car park within 100 m that matches."
+   ]
+  },
+  {
+   "question": "How much is Blk 514 Bishan St 13, and how do I get there?",
+   "tool": "carpark_details",
+   "arguments": {
+    "carpark_id": "BE23"
+   },
+   "facts": {
+    "carpark.name": "Blk 514 Bishan St 13",
+    "carpark.price.weekday": "$0.60 / 30 min (max $12/day)",
+    "carpark.price.free_sunday_and_public_holiday": "no",
+    "carpark.directions.google_maps": "https://www.google.com/maps/dir/?api=1&destination=1.350096,103.849763",
+    "carpark.directions.waze": "https://www.waze.com/ul?ll=1.350096,103.849763&navigate=yes"
+   },
+   "says": []
+  },
+  {
+   "question": "What does Junction 8 charge for dinner?",
+   "tool": "carpark_details",
+   "arguments": {
+    "carpark_id": "GOOG_00436"
+   },
+   "facts": {
+    "carpark.price.weekday": "12am-5.59pm - $1.07 for 1st hr; $0.32 for sub. 15 mins",
+    "carpark.price.weekday_other_hours": "Mon-Thu: 6pm-11.59pm: $2.14 per entry; Fri/Eve of PH: 6pm-2.59am: $2.14 per entry",
+    "carpark.price.free_sunday_and_public_holiday": "unknown",
+    "carpark.lots.free": null
+   },
+   "says": [
+    "6pm-2.59am: $2.14 per entry"
+   ]
+  },
+  {
+   "question": "How much is the garage at 3 Bishan Street 14?",
+   "tool": "carpark_details",
+   "arguments": {
+    "carpark_id": "GOOG_00437"
+   },
+   "facts": {
+    "carpark.price.known": false,
+    "carpark.price.weekday": null
+   },
+   "says": [
+    "Price not published."
+   ]
+  },
+  {
+   "question": "Are the chargers at Blk 101-116 Bishan St 12 free?",
+   "tool": "carpark_details",
+   "arguments": {
+    "carpark_id": "BE4"
+   },
+   "facts": {
+    "carpark.ev_charging.points_free": 0,
+    "carpark.ev_charging.points_total": 11,
+    "carpark.ev_charging.freshness": "Live"
+   },
+   "says": [
+    "0 of 11 EV charging points free (Live, read 6.21pm)."
+   ]
+  },
+  {
+   "question": "And the chargers at Blk 503/504 Bishan St 11?",
+   "tool": "carpark_details",
+   "arguments": {
+    "carpark_id": "BE19"
+   },
+   "facts": {
+    "carpark.ev_charging.listed": true,
+    "carpark.ev_charging.points_free": null,
+    "carpark.ev_charging.freshness": null
+   },
+   "says": [
+    "3 EV charging points. No live count of free ones."
+   ]
+  },
+  {
+   "question": "How many lots are left near Bishan MRT? (the feeds stopped a minute and a half ago)",
+   "feeds_down_for_s": 90,
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Bishan MRT Station",
+    "limit": 1
+   },
+   "facts": {
+    "carparks[0].lots.free": 186,
+    "carparks[0].lots.freshness": "Recent",
+    "carparks[0].ev_charging.freshness": "Recent"
+   },
+   "says": [
+    "(Recent, read 6.21pm)"
+   ]
+  },
+  {
+   "question": "How many lots are left near Bishan MRT? (the feeds stopped ten minutes ago)",
+   "feeds_down_for_s": 600,
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Bishan MRT Station",
+    "limit": 1
+   },
+   "facts": {
+    "now": "Tue 22 Dec 2026, 6.31pm",
+    "carparks[0].lots.free": 186,
+    "carparks[0].lots.freshness": "Saved",
+    "carparks[0].forecast.status": "unavailable",
+    "carparks[0].forecast.free": null
+   },
+   "says": [
+    "(Saved, read 6.21pm)",
+    "Forecasts are not available right now."
+   ]
+  },
+  {
+   "question": "Where can I park near Hogwarts?",
+   "is_error": true,
+   "tool": "find_carparks",
+   "arguments": {
+    "place": "Hogwarts"
+   },
+   "facts": {},
+   "says": [
+    "No such place found in Singapore."
+   ]
+  }
+ ]
+}

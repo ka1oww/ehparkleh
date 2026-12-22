@@ -19,6 +19,7 @@ import logging
 from pathlib import Path
 
 from restricted import RestrictedDataError, load_restricted_areas
+import agent_tools
 import arrival_forecast
 import forecast_core
 import telegram_bot as tg
@@ -193,7 +194,8 @@ async def lifespan(_app: FastAPI):
         logger.info("web_push configured=%s", web_push_config() is not None)
         _telegram_bot, _telegram_tasks = start_telegram_bot()
         logger.info("telegram configured=%s", _telegram_bot is not None)
-        yield
+        async with _agent_tools.run():
+            yield
     finally:
         if _telegram_bot is not None:
             pending = _telegram_tasks + list(_telegram_bot._tasks)
@@ -1956,6 +1958,10 @@ async def get_carparks(
         response.headers["X-EhParkLeh-Ev-Fresh-Until"] = datetime.fromtimestamp(
             ev_timing.fresh_until, timezone.utc
         ).isoformat()
+    if datamall_timing.fresh_until is not None:
+        response.headers["X-EhParkLeh-Datamall-Fresh-Until"] = datetime.fromtimestamp(
+            datamall_timing.fresh_until, timezone.utc
+        ).isoformat()
     response.headers["X-EhParkLeh-Generated-At"] = datetime.now(timezone.utc).isoformat()
     # Live search responses must not be silently replayed by browser or edge
     # caches. The app has an explicit, visibly labelled saved-results fallback.
@@ -2861,3 +2867,38 @@ out center;
     _osm_cache[key] = (time.monotonic(), elements)
     response.headers["X-EhParkLeh-Osm-State"] = "fresh"
     return _osm_results_for(elements, lat, lon)
+
+
+# ---------------------------------------------------------------------------
+# Tools for AI assistants (agent_tools.py, docs/agent-tools.md)
+# ---------------------------------------------------------------------------
+# An assistant asks once, where the app asks again a moment later, so it waits
+# this long for expired counts to be read again before it gets the old ones.
+AGENT_REFRESH_WAIT_SECONDS = 4.0
+
+
+async def _agent_refresh_counts() -> None:
+    prime_live_feed_caches(trigger="agent_tools")
+    tasks = [t for t in (_avail_refresh_task, _ev_refresh_task, _datamall_refresh_task) if t is not None]
+    if tasks:
+        await asyncio.wait(tasks, timeout=AGENT_REFRESH_WAIT_SECONDS)
+
+
+_agent_tools = agent_tools.AgentTools(
+    find_place=_telegram_find_place,
+    search=get_carparks,
+    forecast=get_forecast,
+    card_at=_telegram_card_at,
+    refresh_counts=_agent_refresh_counts,
+    record=lambda card_id: next((cp for cp in _carpark_cache if cp["id"] == card_id), {}),
+    ev_status=lambda: _ev_avail_cache["data"] or {},
+    feed_ttls={
+        "Availability": AVAILABILITY_TTL_SECONDS,
+        "Ev": EV_AVAILABILITY_TTL_SECONDS,
+        "Datamall": DATAMALL_AVAILABILITY_TTL_SECONDS,
+    },
+    client_ip=_client_ip,
+    public_host=lambda: httpx.URL(os.getenv("RENDER_EXTERNAL_URL", "").strip()).host or None,
+)
+app.add_route(agent_tools.MCP_PATH, _agent_tools, include_in_schema=False)
+app.add_route(agent_tools.MCP_PATH + "/", _agent_tools, include_in_schema=False)

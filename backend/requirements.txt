@@ -9,6 +9,8 @@ pydantic==2.13.4
 numpy==2.5.5
 # Web push for Trip mode: VAPID signing and payload encryption (trip_watch.py).
 pywebpush==2.5.0
+# The MCP server at /mcp for AI assistants (agent_tools.py).
+mcp==2.4.0
 # Test-only (harmless in prod; kept here so one install covers CI + local)
 pytest==9.1.1
 pytest-asyncio==1.4.0
