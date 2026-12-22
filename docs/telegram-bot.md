@@ -1,6 +1,6 @@
 # The Telegram bot
 
-EhParkLeh can be asked in Telegram. A driver sends the bot a place, a postcode or a pin and gets the best 3 car parks near it, one line each. Tapping one shows its details. "Warn me on the way" plus Telegram's live location gives the same one early warning as Trip mode. The code is [`backend/telegram_bot.py`](../backend/telegram_bot.py), and the backend serves it at `POST /api/telegram/webhook`. Turning it on is in the README, "Turn on the Telegram bot".
+EhParkLeh can be asked in Telegram. A driver sends the bot a place, a postcode, a pin, a Google Maps link or a voice note and gets the best 3 car parks near it, one line each. Tapping one shows its details. "Warn me on the way" plus Telegram's live location gives the same one early warning as Trip mode. The code is [`backend/telegram_bot.py`](../backend/telegram_bot.py), and the backend serves it at `POST /api/telegram/webhook`. Turning it on is in the README, "Turn on the Telegram bot".
 
 ## What a driver can send
 
@@ -9,12 +9,13 @@ EhParkLeh can be asked in Telegram. A driver sends the bot a place, a postcode o
 | A place, such as `Junction 8` or `any carpark near bishan pls` | Searches OneMap, as the website does. Chat words such as "carpark", "parking" and "pls" are dropped and the search runs again. If that finds nothing, the bot matches the car parks' own names, so `jnction8` lands on Junction 8. It does not say it guessed. Two close names far apart get two buttons to pick from. |
 | A postcode, `570246` or `S570246` | Searches that postcode. A postcode is never guessed at. |
 | A pin, with 📎 then Location | Searches right there. A pin outside Singapore is refused. |
+| A Google Maps link | Finds the place it points to and searches there. See [Google Maps links](#google-maps-links). |
 | A voice note, up to 20 seconds | Turns it into words and searches them exactly as if they were typed. See [Voice notes](#voice-notes). While voice notes are off: "I can't hear voice notes. Type a place or send a pin." |
 | `/start`, `/help`, `/end` | A hello, how to ask, and ending a watched trip. |
 
 When nothing matches: "Can't find that. Try a postcode or a pin 📍". When OneMap is down, a car park's own name still works, and anything else gets "Place search is down right now. Send a pin instead 📍".
 
-A chat may ask 30 times a minute, voice notes included. Groups are ignored: the bot answers private chats only.
+A chat may ask 30 times a minute, voice notes and links included. Groups are ignored: the bot answers private chats only.
 
 ## The reply
 
@@ -35,6 +36,24 @@ Lots free now. Dot is for 6.40pm.
 - **A car park's button** turns the message into its details: the name, its kind and distance, the lots free and how fresh the count is ("live" up to 3 minutes old, "recent" after that), the forecast, and the price ("Price not published" when there is none, ", free Sun and PH" where it applies). Its buttons are Google Maps, Waze, 🚗 Warn me on the way, and ‹ Back to list.
 
 Every button edits the same message, so the chat does not fill up. Each button carries its own search (the spot, the filter and the page) in its callback data, so the server keeps nothing between messages.
+
+## Google Maps links
+
+To start a trip from Google Maps: tap a place, then Share, then Telegram, then the bot. It answers with the car parks near that place. Pick one, tap 🚗 Warn me on the way, share live location, then tap Google Maps to drive.
+
+The code is [`backend/maps_links.py`](../backend/maps_links.py). It takes the apps' short links (`maps.app.goo.gl`) and full links on `google.com/maps`, `google.com.sg/maps`, `maps.google.com` and `maps.google.com.sg`. A short link is a redirect, and the address it redirects to already names the place. The bot reads that address and never opens the page, so there is no Google key and no cost.
+
+It uses the first of these the link has:
+
+1. **The place's own coordinates.** Links from the website and dropped pins have them. The middle of the map on screen is in the link too and can be 20 km away, so it is used only for a link to a bare map or Street View with no place in it, zoomed in to 15 or closer.
+2. **The postcode in the shared address.** The iPhone and Android apps share a name and address with no coordinates. A Singapore postcode is one building, and OneMap finds it where it does not know a shop's name.
+3. **The name, then the street**, through the same search as a typed place.
+
+When the link itself says nothing (it is broken, or Google is slow), the words sent with it are read the same way. A place whose coordinates are outside Singapore is refused like a pin there. An address that does not end in Singapore is not searched, so a place abroad is not mistaken for one of the same name here. When all of this fails: "I can't tell where that link goes. Send a pin 📍 or type the place."
+
+The link's `ftid` is not used. It looks like a position, but against 68 real links that also had coordinates it was exact for some and up to 18 km off for others.
+
+Directions links, saved lists and reviews name no single place, so they get that same line. Apple Maps and Waze links are not read.
 
 ## Voice notes
 
@@ -75,14 +94,15 @@ Live location sent without tapping Warn me on the way first gets "Pick a car par
 
 - Between searches: nothing. A voice clip and its words are dropped once answered.
 - For a trip: the chat, the car park, the latest position and the arrival estimate, in memory only, until the trip ends. A restart forgets them. At most 2,000 trips at once.
-- The logs say what kind of message came in (`kind=place`, `kind=pin`), when a trip warned or ended, and when a Telegram call failed. They never hold the place typed, the words heard, audio, a position, a name, a chat id, a file address or a key.
+- The logs say what kind of message came in (`kind=place`, `kind=pin`), when a trip warned or ended, and when a Telegram call failed. They never hold the place typed, the words heard, a Maps link, audio, a position, a name, a chat id, a file address or a key.
 
 ## Security
 
 - **The token** is read from `TELEGRAM_BOT_TOKEN` in the environment and nowhere else. It is part of every Bot API address, so the API client logs the method name only, and a log filter on the `httpx` and `httpcore` loggers replaces `/bot<token>` in any request line with `/bot<redacted>`, and the whole of a file address after `/file/` with `bot<redacted>`. The Cloudflare account id is redacted the same way. A value that is not shaped like a token leaves the bot off, and the log says `reason=token_format` without echoing it.
 - **The webhook** answers 404 while the bot is off. Otherwise it reads a call only when Telegram's `X-Telegram-Bot-Api-Secret-Token` header matches, compared in constant time, and answers 403 to anything else. The secret is made from the token (an HMAC), so there is no second value to set, and a new token gives a new secret.
 - **Registration** is automatic. At start-up the backend calls `setWebhook` with `RENDER_EXTERNAL_URL` + `/api/telegram/webhook` and the secret, for messages, edited messages (live location) and button taps only, then sets the command list. It runs again on every start, which is harmless. Without `RENDER_EXTERNAL_URL` (a local run) it skips this and logs `telegram webhook result=skipped`.
-- The bot talks to `api.telegram.org`, and to `api.cloudflare.com` for voice notes only, through the backend's shared HTTP client.
+- **Maps links** come from strangers, so the server asks for one kind only: `https://maps.app.goo.gl/` and a plain id, rebuilt from the checked id. Every redirect must land on the short list of Google Maps hosts above, over https, on the normal port. It follows 3 hops at most, within 5 seconds in all, and reads headers only. No other host is ever asked, so a link cannot point the server at a private address. In the request log the id is replaced with `<redacted>`, and so is the place in a OneMap search.
+- The bot talks to `api.telegram.org`, to `api.cloudflare.com` for voice notes only, and to `maps.app.goo.gl` for short Maps links only, through the backend's shared HTTP client.
 
 ## On Render's free tier
 

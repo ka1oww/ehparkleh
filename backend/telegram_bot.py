@@ -6,7 +6,8 @@ the count is, the forecast, Google Maps and Waze). "Warn me on the way" plus
 Telegram's live location starts a watched trip: the same rule as Trip mode
 (trip_watch.py) sends at most one warning, and the trip ends on arrival, when
 sharing stops, on /end, or after 2 hours. A voice note is turned into words
-(voice_notes.py) and searched as if typed. See docs/telegram-bot.md.
+(voice_notes.py) and searched as if typed. A place shared from Google Maps is
+read from its link (maps_links.py). See docs/telegram-bot.md.
 
 Telegram posts every update to /api/telegram/webhook (main.py), which checks
 Telegram's secret header before anything else. The bot token is read from the
@@ -18,7 +19,7 @@ What the bot keeps: nothing between searches (each button carries its own
 search), and for a trip only the chat, the car park, the latest position and
 the arrival estimate, in memory, until the trip ends. A voice clip is held in
 memory until its words are back. The logs hold counts only: no places,
-positions, names, chat ids, audio or words heard.
+positions, names, chat ids, links, audio or words heard.
 
 The search, live counts, forecasts and the Telegram API are passed in, so the
 parsing, the replies and the trip lifecycle are tested without the network
@@ -40,6 +41,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable, Literal, Optional
 
+import maps_links
 import trip_watch
 from voice_notes import VoiceDown
 
@@ -115,7 +117,8 @@ KIND_LABEL = {"HDB": "HDB", "Mall": "Mall", "Street": "Street parking", "Private
 TEXT_START = "Hi! Send a place, a postcode or a pin 📍 and I'll find car parks with lots free."
 TEXT_HELP = (
     "Send a place (Junction 8), a postcode (570246), or a pin with 📎 then Location.\n"
-    "Tap a car park for its price and directions."
+    "Tap a car park for its price and directions.\n"
+    "In Google Maps, tap a place, then Share, and send it here."
 )
 TEXT_NOT_FOUND = "Can't find that. Try a postcode or a pin 📍"
 TEXT_VOICE = "I can't hear voice notes. Type a place or send a pin."
@@ -124,6 +127,7 @@ TEXT_VOICE_LONG = f"That's too long. Keep it under {VOICE_MAX_SECONDS} seconds, 
 TEXT_VOICE_EMPTY = "I didn't catch that. Type a place or send a pin 📍"
 TEXT_VOICE_NOT_FOUND = "Can't find that. Type the place or send a pin 📍"
 TEXT_VOICE_DOWN = "I can't hear voice notes right now. Type a place or send a pin 📍"
+TEXT_LINK_UNREADABLE = "I can't tell where that link goes. Send a pin 📍 or type the place."
 TEXT_OTHER = "Send a place, a postcode or a pin 📍"
 TEXT_SEARCH_DOWN = "Place search is down right now. Send a pin instead 📍"
 TEXT_COUNTS_DOWN = "Live counts are loading. Try again in a moment."
@@ -156,8 +160,10 @@ def secret_ok(sent: Optional[str], expected: str) -> bool:
 # ---------------------------------------------------------------------------
 @dataclass
 class Incoming:
-    kind: Literal["start", "help", "end", "postcode", "place", "pin", "live", "voice", "other"]
+    kind: Literal["start", "help", "end", "postcode", "place", "pin", "live", "voice", "link", "other"]
     text: str = ""
+    # A Google Maps link only; ``text`` is then the whole message.
+    link: str = ""
     lat: float = 0.0
     lon: float = 0.0
     # Live location only: how long it is shared for, seconds (None once it stops).
@@ -173,7 +179,7 @@ _COMMAND_RE = re.compile(r"^/([a-z]+)(?:@\w+)?(?:\s|$)", re.IGNORECASE)
 
 
 def parse_message(message: dict) -> Incoming:
-    """What a driver sent: a command, a postcode, a place, a pin, live location."""
+    """What a driver sent: a command, a postcode, a place, a pin, a Maps link, live location."""
     location = message.get("location")
     if isinstance(location, dict):
         try:
@@ -198,13 +204,16 @@ def parse_message(message: dict) -> Incoming:
     text = message.get("text")
     if not isinstance(text, str) or not text.strip():
         return Incoming("other")
-    text = " ".join(text.split())[:MAX_TEXT_CHARS]
+    whole, text = text, " ".join(text.split())[:MAX_TEXT_CHARS]
     command = _COMMAND_RE.match(text)
     if command:
         name = command.group(1).lower()
         if name in ("start", "help", "end"):
             return Incoming(name)  # type: ignore[arg-type]
         return Incoming("help")
+    link = maps_links.find_link(whole)
+    if link:
+        return Incoming("link", text=whole, link=link)
     postcode = _POSTCODE_RE.match(text)
     if postcode:
         return Incoming("postcode", text=postcode.group(1))
@@ -468,6 +477,7 @@ CardAt = Callable[[str], Optional[tuple[float, float]]]
 Api = Callable[[str, dict], Awaitable[Optional[dict]]]
 FetchFile = Callable[[str, int], Awaitable[Optional[bytes]]]  # (file_id, max_bytes)
 Transcribe = Callable[[bytes], Awaitable[str]]  # raises VoiceDown
+FollowLink = Callable[[str], Awaitable[Optional[str]]]  # short Maps link -> full one
 
 
 class PlaceSearchDown(Exception):
@@ -492,12 +502,14 @@ class Bot:
         watch_nearby: trip_watch.Nearby,
         fetch_file: Optional[FetchFile] = None,
         transcribe: Optional[Transcribe] = None,
+        follow_link: Optional[FollowLink] = None,
         clock_fn: Callable[[], float] = time.time,
     ):
         self.api = api
         self.fetch_file = fetch_file
         # None while voice notes are off.
         self.transcribe = transcribe
+        self.follow_link = follow_link
         self.find_place = find_place
         self.nearby = nearby
         self.forecasts = forecasts
@@ -571,6 +583,8 @@ class Bot:
             await self.say(chat_id, TEXT_ABROAD)
         elif incoming.kind == "pin":
             await self.send_list(chat_id, Spot(incoming.lat, incoming.lon, "your pin"))
+        elif incoming.kind == "link":
+            await self.on_link(chat_id, incoming)
         else:
             await self.on_text(chat_id, incoming)
 
@@ -628,14 +642,60 @@ class Bot:
         except PlaceSearchDown:
             await self.say(chat_id, heard + TEXT_SEARCH_DOWN)
             return
-        if isinstance(spot, Guess):
-            if spot.choices:
-                rows = [[button(c.title, list_data(c.lat, c.lon, "a", 0, c.title))] for c in spot.choices]
-                await self.say(chat_id, heard + "Did you mean:", keyboard(rows))
+        await self.answer(chat_id, spot, heard + TEXT_VOICE_NOT_FOUND if heard else TEXT_NOT_FOUND, heard)
+
+    async def answer(self, chat_id: int, spot: "Spot | Guess", not_found: str, heard: str = "") -> None:
+        """The list for a place, two buttons for a close guess, else ``not_found``."""
+        if isinstance(spot, Spot):
+            await self.send_list(chat_id, spot, heard)
+        elif spot.choices:
+            rows = [[button(c.title, list_data(c.lat, c.lon, "a", 0, c.title))] for c in spot.choices]
+            await self.say(chat_id, heard + "Did you mean:", keyboard(rows))
+        else:
+            await self.say(chat_id, not_found)
+
+    async def on_link(self, chat_id: int, incoming: Incoming) -> None:
+        """Answer a place shared from Google Maps as if it were a pin there."""
+        link: Optional[str] = incoming.link
+        if maps_links.is_short(incoming.link):
+            link = await self.follow_link(incoming.link) if self.follow_link else None
+        shared = maps_links.parse(link) if link else maps_links.Shared()
+        if shared.coords is not None:
+            logger.info("telegram link result=coordinates")
+            lat, lon = shared.coords
+            if not in_singapore(lat, lon):
+                await self.say(chat_id, TEXT_ABROAD)
                 return
-            await self.say(chat_id, heard + TEXT_VOICE_NOT_FOUND if heard else TEXT_NOT_FOUND)
+            await self.send_list(chat_id, Spot(lat, lon, shared.name or "your pin"))
             return
-        await self.send_list(chat_id, spot, heard)
+        if not shared:  # the link told nothing, so the words sent with it
+            shared = maps_links.words_beside(incoming.text)
+        try:
+            spot = await self.locate_shared(shared)
+        except PlaceSearchDown:
+            await self.say(chat_id, TEXT_SEARCH_DOWN)
+            return
+        logger.info("telegram link result=%s", "named" if isinstance(spot, Spot) else "not_found")
+        await self.answer(chat_id, spot, TEXT_LINK_UNREADABLE)
+
+    async def locate_shared(self, shared: maps_links.Shared) -> "Spot | Guess":
+        """A shared name and address. The postcode first: it is the building itself."""
+        if shared.postcode:
+            try:
+                spot = await self.locate(Incoming("postcode", text=shared.postcode))
+            except PlaceSearchDown:
+                if not shared.searches:
+                    raise
+                spot = Guess()  # a car park's own name still works below
+            if isinstance(spot, Spot):
+                return Spot(spot.lat, spot.lon, shared.name or spot.title)
+        guess = Guess()
+        for words in shared.searches:
+            found = await self.locate(Incoming("place", text=words[:MAX_TEXT_CHARS]))
+            if isinstance(found, Spot):
+                return found
+            guess = guess if guess.choices else found
+        return guess
 
     async def locate(self, incoming: Incoming) -> "Spot | Guess":
         """The place a message names. A Guess when the search found nothing.
