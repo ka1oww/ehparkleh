@@ -90,7 +90,8 @@ crawl itself is missing or truncated. See the `OVERPASS_ENDPOINTS`,
 `_overpass_cooldown` and `OSM_SNAPSHOT_FILE` comments in `backend/main.py` for
 the mirror, cooldown and snapshot mechanics.
 
-`X-EhParkLeh-Availability-Fresh-Until` and `X-EhParkLeh-Ev-Fresh-Until` are
+`X-EhParkLeh-Availability-Fresh-Until`, `X-EhParkLeh-Ev-Fresh-Until` and
+`X-EhParkLeh-Datamall-Fresh-Until` are
 fixed when each successful snapshot is published, rather than regenerated for
 each response. A snapshot is `Live` only before its deadline, `Recent` for up
 to two minutes after expiry, then `Saved`. Retained results are also `Saved`
