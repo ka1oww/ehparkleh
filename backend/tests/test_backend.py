@@ -7,8 +7,10 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
+import httpx
 import pytest
 
 # Make `backend` importable regardless of where pytest is invoked from.
@@ -17,6 +19,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 import main  # noqa: E402
+import prices  # noqa: E402
 import restricted  # noqa: E402
 
 FAST_PATH_TIMEOUT = 0.25
@@ -1025,7 +1028,7 @@ def _onemap_page(query):
     [
         ("Jurong Point", "Jurong Point", "1 JURONG WEST CENTRAL 2 JURONG POINT SINGAPORE 648886"),
         ("Jurong Point", "jurong  point ", "1 JURONG WEST CENTRAL 2 JURONG POINT SINGAPORE 648886"),
-        ("Bishan", "Bishan", "BISHAN - ANG MO KIO PARK (POND GARDENS)"),
+        ("Bishan", "Bishan - Ang Mo Kio Park", "BISHAN - ANG MO KIO PARK (POND GARDENS)"),
         ("Tampines Mall", "Tampines Mall", "4 TAMPINES CENTRAL 5 TAMPINES MALL SINGAPORE 529510"),
         ("520123", "520123", "123 SIMEI STREET 1 SINGAPORE 520123"),
     ],
@@ -1091,6 +1094,63 @@ async def test_geocode_ranking_skips_malformed_matches(monkeypatch):
     result = await main.geocode(q="Jurong Point")
 
     assert result.address == "63 JURONG WEST CENTRAL 3 JURONG POINT SINGAPORE 648331"
+
+
+BISHAN_STATION = {
+    "SEARCHVAL": "BISHAN MRT STATION", "BUILDING": "BISHAN MRT STATION",
+    "ADDRESS": "17 BISHAN PLACE BISHAN MRT STATION SINGAPORE 579842",
+    "LATITUDE": "1.35100", "LONGITUDE": "103.85010",
+}
+
+
+@pytest.fixture
+def bishan_onemap(monkeypatch):
+    """OneMap answering "Bishan" as recorded, and the station for its own name."""
+    pages = {"BISHAN MRT STATION": {"results": [BISHAN_STATION]}}
+    asked = []
+
+    async def search(client, q):
+        asked.append(q)
+        page = pages.get(main._place_words(q), _onemap_page("Bishan"))
+        return page if isinstance(page, httpx.Response) else httpx.Response(
+            200, json=page, request=httpx.Request("GET", main.ONEMAP_SEARCH_URL)
+        )
+
+    monkeypatch.setattr(main, "onemap_search", search)
+    monkeypatch.setattr(main, "_upstream_client", object())
+    return SimpleNamespace(pages=pages, asked=asked)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("query", ["Bishan", " bishan "])
+async def test_a_plain_town_name_lands_on_the_town_centre(bishan_onemap, query):
+    assert (await main.geocode(q=query)).address == BISHAN_STATION["ADDRESS"]
+    spot = await main._telegram_find_place(query.strip(), False)
+    assert (spot.lat, spot.lon) == (1.351, 103.8501)
+    listed = [s.address for s in await main.suggestions(q=query)]
+    # The park is still offered, right after the town centre.
+    assert listed[:2] == [BISHAN_STATION["ADDRESS"], "BISHAN - ANG MO KIO PARK (POND GARDENS)"]
+    assert len(listed) == 6
+
+
+@pytest.mark.asyncio
+async def test_the_parks_own_name_still_finds_the_park(bishan_onemap):
+    result = await main.geocode(q="Bishan-Ang Mo Kio Park")
+    assert result.address == "BISHAN - ANG MO KIO PARK (POND GARDENS)"
+    assert bishan_onemap.asked == ["Bishan-Ang Mo Kio Park"]
+    # By its everyday name too, which once found Bishan Park Condominium.
+    result = await main.geocode(q="Bishan Park")
+    assert result.address == "BISHAN - ANG MO KIO PARK (POND GARDENS)"
+    assert sorted(bishan_onemap.asked[1:]) == ["BISHAN ANG MO KIO PARK", "Bishan Park"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "station", [{"results": []}, {"results": [{"SEARCHVAL": "BISHAN PARK"}]}, httpx.Response(500, text="down")]
+)
+async def test_a_town_without_its_station_keeps_the_plain_answer(bishan_onemap, station):
+    bishan_onemap.pages["BISHAN MRT STATION"] = station
+    assert (await main.geocode(q="Bishan")).address == "BISHAN - ANG MO KIO PARK (POND GARDENS)"
 
 
 def test_place_match_tier_ignores_nil_and_partial_words():
@@ -3053,6 +3113,48 @@ def test_a_name_inside_another_that_is_a_different_place(listing, row):
     assert be.attach_onemotoring([record], [{"name": row, "weekday_before": "$2.24 per entry"}]) == 0
 
 
+# Each pair once shared a price only because the spellings are close.
+@pytest.mark.parametrize(
+    "listing, row",
+    [
+        ("Aljunied Road Off Street", "Grange Road Off-Street"),
+        ("Beng Wan Road Off Street", "Penang Road Off-Street"),
+        ("Ceylon Road Off Street", "Neil Road Off-Street"),
+        ("Changi Village Road", "Changi Village Hotel"),
+        ("Hamilton Road Off Street", "Hindoo Road Off-Street"),
+        ("Hong Lim Park Off Street", "Angullia Park Off-Street"),
+        ("Middle Road Off Street", "Neil Road Off-Street"),
+        ("Pasir Panjang Road Off Street", "Penang Road Off-Street"),
+        ("Warna Road Off Street", "Grange Road Off-Street"),
+        ("West Coast Park 1 Off Street", "East Coast Park E1/E2/E3 Off-Street"),
+        ("Tong Eng Building Car Park", "Hong Leong Building"),
+        ("Tampines Mart Car Park", "Tampines Mall"),
+    ],
+)
+def test_a_near_spelling_is_a_different_place(listing, row):
+    import build_enriched as be
+
+    assert be.match_rate(listing, be.build_rate_index([{"carpark": row, "rates": {}}])) is None
+
+
+@pytest.mark.parametrize(
+    "listing, row",
+    [
+        ("YewTee Point", "Yew Tee Point"),
+        ("Compass One Carpark", "Compass Point"),
+        ("SingPost Centre Carpark", "Singapore Post Centre"),
+        ("Singapore Turf Club - Carpark B", "Singapore Turf Club (STC)"),
+        ("East Coast Park E2 Off Street", "East Coast Park E1/E2/E3 Off-Street"),
+        ("Neil Road Off Street", "Neil Road Off-Street"),
+    ],
+)
+def test_the_same_place_under_another_spelling_keeps_its_price(listing, row):
+    import build_enriched as be
+
+    lta = be.build_rate_index([{"carpark": n, "rates": {}} for n in ("Tampines Mall", row)])
+    assert be.match_rate(listing, lta)["carpark"] == row
+
+
 def test_a_base_name_shared_by_several_rows_picks_none_of_them():
     import build_enriched as be
 
@@ -3137,6 +3239,21 @@ def test_served_dataset_carries_the_checked_prices():
             assert rate(row["id"]).summary == "Free parking"
         else:
             assert rate(row["id"]).as_of == 2018 and "(2018 price)" in rate(row["id"]).summary
+
+    # Middle Road showed Neil Road's price; URA's published one is $1.20 in the Central Area.
+    assert rate("ura_M0017").summary == "$1.20 / 30 min (max $20/day)"
+    for cid in ("GOOG_00063", "GOOG_00452"):  # Tong Eng Building, Tampines Mart
+        assert rate(cid).known is False
+    # No step but a half hour is ever served as one, and no second weekday price is dropped.
+    for cid, card in cards.items():
+        cells = (card["rates"] or {}).get("rates") or {}
+        for cell in cells.values():
+            after = prices.next_block(cell["raw"]) if isinstance(cell, dict) else None
+            if after and "subsequent_half_hour" in cell:
+                assert after == (cell["subsequent_half_hour"], 30), cid
+        second = (cells.get("weekday_2") or {}).get("raw")
+        if second and prices.weekday_prices(cells["weekday_1"]["raw"], second):
+            assert rate(cid).weekday_other_raw == second, cid
 
     season = [cid for cid in cards if rate(cid).season_only]
     assert len(season) == 148

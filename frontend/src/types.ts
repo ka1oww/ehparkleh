@@ -29,7 +29,12 @@ export interface ResolvedRate {
   known: boolean
   summary: string
   first_hour: number | null
+  /** Only a true half-hour price: "$0.32 per 15 min" is not one. */
   subsequent_half_hour: number | null
+  /** With two weekday prices: the one in force now, in a few words, and what
+   * its first hour costs. Null at a weekend or public holiday. */
+  now?: string | null
+  now_first_hour?: number | null
   weekday_raw: string | null
   saturday_raw: string | null
   sunday_ph_raw: string | null

@@ -351,28 +351,38 @@ def build_rate_index(rates):
     return [(norm_name(r["carpark"]), r, shared) for r in rates]
 
 
+# A listing (normalised) and the rate row that is the same place under a name no
+# rule can connect. Each was checked by hand.
+_ROW_FOR_LISTING = {
+    "compass one": "Compass Point",  # renamed in 2016
+    "singpost centre": "Singapore Post Centre",
+    "singapore turf club b": "Singapore Turf Club (STC)",
+    "east coast park e1 off street": "East Coast Park E1/E2/E3 Off-Street",
+    "east coast park e2 off street": "East Coast Park E1/E2/E3 Off-Street",
+    "east coast park e3 off street": "East Coast Park E1/E2/E3 Off-Street",
+}
+
+
 def match_rate(name, rate_idx):
+    """The rate row for this very place, or None. How alike two names look is no
+    evidence: Middle Road once took Neil Road's price that way."""
     n = norm_name(name)
     if not n:
         return None
+    row = _ROW_FOR_LISTING.get(n)
+    letters = n.replace(" ", "")  # "YewTee Point" is "Yew Tee Point"
     best = None
-    best_s = 0.0
     for rn, r, shared in rate_idx:
         if not rn:
             continue
-        if n == rn:
+        if letters == rn.replace(" ", "") or r["carpark"] == row:
             return r
-        if n in rn or rn in n:
-            # One name inside the other proves nothing by itself: "Central" is
-            # inside "Alexandra Central Mall". See names_same_place().
-            if min(len(n), len(rn)) < 4 or not names_same_place(name, r["carpark"], shared):
-                continue
-            s = 1.0
-        else:
-            s = SequenceMatcher(None, n, rn).ratio()
-        if s > best_s:
-            best_s, best = s, r
-    return best if best_s >= 0.82 else None
+        # One name inside the other proves nothing by itself: "Central" is
+        # inside "Alexandra Central Mall". See names_same_place().
+        if (best is None and (n in rn or rn in n) and min(len(n), len(rn)) >= 4
+                and names_same_place(name, r["carpark"], shared)):
+            best = r
+    return best
 
 
 # ---- checked listings -------------------------------------------------------
@@ -536,6 +546,11 @@ def is_season_only(e):
     return not e.get("rates") and str(st).upper() == "NO"
 
 
+# Listings that lost a wrong LTA price. They read "Rate unknown" rather than take
+# a OneMotoring price they never showed: that guide gets no new listings.
+_NOT_FROM_ONEMOTORING = {"Tong Eng Building Car Park"}
+
+
 def attach_onemotoring(records, om_rows):
     idx = [(_om_norm(r.get("name")), r) for r in om_rows if r.get("name")]
     idx = [(n, r) for n, r in idx if n]
@@ -558,7 +573,7 @@ def attach_onemotoring(records, om_rows):
 
     count = 0
     for e in records:
-        if e.get("rates") or is_hdb_carpark(e):
+        if e.get("rates") or is_hdb_carpark(e) or e.get("name") in _NOT_FROM_ONEMOTORING:
             continue
         hit = find(e.get("name"), e.get("google_name"))
         if hit:

@@ -38,6 +38,7 @@ from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+import prices
 import telegram_bot as tg
 
 logger = logging.getLogger("ehparkleh.agent_tools")
@@ -161,6 +162,10 @@ class Price(BaseModel):
     )
     weekday: Optional[str]
     weekday_other_hours: Optional[str] = Field(description="A second weekday price, usually the evening one.")
+    weekday_at_arrival: Optional[str] = Field(
+        description="Which weekday price applies on arrival, where there are two. Null when there is one, "
+        "on a weekend or public holiday, or when the hours are not known."
+    )
     saturday: Optional[str] = Field(description="Null means EhParkLeh has no separate Saturday price.")
     sunday_and_public_holiday: Optional[str] = Field(description="Null means no separate price is listed.")
     free_sunday_and_public_holiday: Literal["yes", "no", "unknown"]
@@ -476,7 +481,7 @@ class AgentTools:
             searched=SearchedPlace(name=spot.title, latitude=spot.lat, longitude=spot.lon, radius_m=radius_m),
             arrival=arrival,
             total_found=len(cards),
-            carparks=[self._info(c, feeds, forecasts[c["id"]], now, c["distance_m"]) for c in shown],
+            carparks=[self._info(c, feeds, forecasts[c["id"]], now, arrive, c["distance_m"]) for c in shown],
             summary=(
                 f"{len(cards)} car park{'s match' if len(cards) > 1 else ' matches'} within {radius_m} m. Showing {len(shown)}, best bet now first."
                 if cards
@@ -508,7 +513,7 @@ class AgentTools:
         now = self.now()
         logger.info("agent_tools tool=carpark_details result=ok")
         return CarparkDetailsResult(
-            now=when(now), arrival=arrival, carpark=self._info(card, feeds, forecasts[carpark_id], now, None)
+            now=when(now), arrival=arrival, carpark=self._info(card, feeds, forecasts[carpark_id], now, arrive, None)
         )
 
     # -- inputs ------------------------------------------------------------------
@@ -680,6 +685,7 @@ class AgentTools:
         feeds: dict[str, Optional[Feed]],
         forecast: LotForecast,
         now: float,
+        arrive: float,
         distance_m: Optional[int],
     ) -> CarparkInfo:
         lat, lon = card["lat"], card["lon"]
@@ -695,7 +701,7 @@ class AgentTools:
             distance_m=distance_m,
             lots=_lots(card, feeds["Availability" if "hdb" in card["sources"] else "Datamall"], now),
             forecast=forecast,
-            price=_price(card, record.get("rates")),
+            price=_price(card, arrive),
             ev_charging=_ev(card, feeds["Ev"], ev_reported, now),
             car_wash=CarWash(listed=card["carwash"], operator=card["carwash_operator"]),
             directions=Directions(google_maps=tg.maps_url(lat, lon), waze=tg.waze_url(lat, lon)),
@@ -747,18 +753,19 @@ def _ev(card: dict, feed: Optional[Feed], reported: bool, now: float) -> EvCharg
     return EvCharging(**base, points_free=None, freshness=None, read_at=None, summary=summary)
 
 
-def _price(card: dict, rates: Optional[dict]) -> Price:
+def _price(card: dict, arrive: float) -> Price:
     """The published prices, in the operator's own words.
 
-    Not the card's short ``rate.summary``: it leaves out a second weekday price,
-    and reads "$0.32 for sub. 15 mins" as a price per half hour.
+    Where there are two weekday prices, it also says which one applies at `arrive`.
     """
     rate, info = card["rate"], card["free_parking_info"]
-    second = ((rates or {}).get("rates") or {}).get("weekday_2") or {}
     weekday = rate["weekday_raw"] or (rate["summary"] if rate["known"] else None)
-    other, saturday, sunday = second.get("raw"), rate["saturday_raw"], rate["sunday_ph_raw"]
+    other, saturday, sunday = rate["weekday_other_raw"], rate["saturday_raw"], rate["sunday_ph_raw"]
+    part = prices.price_at(rate, datetime.fromtimestamp(arrive, SGT))
+    applies = f"{part.label}: {part.text}" if part and part.label else part and part.text
     free: Literal["yes", "no", "unknown"] = "unknown" if not info else "no" if info.upper() == "NO" else "yes"
     parts = [f"Weekdays: {'; then '.join(p for p in (weekday, other) if p)}"] if weekday or other else []
+    parts += [f"On arrival at {tg.clock(arrive)}: {applies}"] if applies else []
     parts += [f"Saturdays: {saturday}"] if saturday else []
     parts += [f"Sundays and public holidays: {sunday}"] if sunday else []
     # The free hours come as "SUN & PH FR 7AM-10.30PM".
@@ -770,6 +777,7 @@ def _price(card: dict, rates: Optional[dict]) -> Price:
         season_only=rate["season_only"],
         weekday=weekday,
         weekday_other_hours=other,
+        weekday_at_arrival=applies,
         saturday=saturday,
         sunday_and_public_holiday=sunday,
         free_sunday_and_public_holiday=free,

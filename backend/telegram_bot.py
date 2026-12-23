@@ -42,6 +42,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable, Literal, Optional
 
 import maps_links
+import prices
 import trip_watch
 from voice_notes import VoiceDown
 
@@ -1148,14 +1149,16 @@ def freshness(age: Optional[float]) -> str:
     return f"live, {when}" if age <= LIVE_MAX_AGE_SECONDS else f"recent, {when}"
 
 
-def price_line(card: dict) -> str:
+def price_line(card: dict, arrive: float) -> str:
+    """The published price. With two weekday prices, the one on arrival comes first."""
     rate = card.get("rate") or {}
     said = rate.get("summary") if rate.get("known") or rate.get("season_only") else None
     price = str(said) if said else "Price not published"
     free = card.get("free_parking_info")
     if free and str(free).upper() != "NO":
         price += ", free Sun and PH"
-    return price
+    applies = prices.price_at(rate, datetime.fromtimestamp(arrive, SGT))
+    return f"{prices.short(applies)} at {clock(arrive)}\n{price}" if applies else price
 
 
 def detail_text(card: dict, spot: Spot, forecast: Optional[int], arrive: float, age: Optional[float]) -> str:
@@ -1170,7 +1173,7 @@ def detail_text(card: dict, spot: Spot, forecast: Optional[int], arrive: float, 
         lines.append("No live count")
     if forecast is not None:
         lines.append(f"{dot(forecast)} About {forecast} by {clock(arrive)}")
-    lines.append(html.escape(price_line(card)))
+    lines.append(html.escape(price_line(card, arrive)))
     return "\n".join(lines)
 
 

@@ -48,12 +48,16 @@
    "weekday_1": {
     "raw": "Mon-Fri: $1.20 for 1st hr; $0.60 for sub. ½ hr or part thereof.",
     "first_hour": 1.2,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "weekday_2": null,
    "saturday": {
     "raw": "Sat, Sun / Ph: $1.30 for 1st hr; $0.65 for sub. ½ hr or part thereof.",
     "first_hour": 1.3,
+    "subsequent_price": 0.65,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.65
    },
    "sunday_publicholiday": {
@@ -127,16 +131,22 @@
    "weekday_1": {
     "raw": "7am-10.30pm: $1.20 for 1st hr or part thereof; $0.60 for sub.½ hr or part thereof.",
     "first_hour": 1.2,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "weekday_2": {
     "raw": "7am-10.30pm: $1.20 for 1st hr or part thereof; $0.60 for sub. ½ hr or part thereof.",
     "first_hour": 1.2,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "saturday": {
     "raw": "7am-12 midnight: $1.20 for 1st hr or part thereof; $0.60 for sub. ½ hr or part thereof.",
     "first_hour": 1.2,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "sunday_publicholiday": {
@@ -175,6 +185,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $1.20 for 1st hr; $0.60 for sub. 30 mins or part thereof.",
     "first_hour": 1.2,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "weekday_2": {
@@ -183,6 +195,8 @@
    "saturday": {
     "raw": "7am-6pm: $1.40 for 1st hr; $0.70 for sub. 30 mins; 6pm-3.30am: $3.50 per entry.",
     "first_hour": 1.4,
+    "subsequent_price": 0.7,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.7
    },
    "sunday_publicholiday": {
@@ -199,6 +213,8 @@
    "weekday_1": {
     "raw": "Daily(7am-11pm): $1.20 for 1st hr or part thereof; $0.60 for sub. ½ hr or part thereof.",
     "first_hour": 1.2,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "weekday_2": null,
@@ -214,6 +230,8 @@
    "weekday_1": {
     "raw": "7am-5.30pm: $1.60 for 1st hr; $1 for sub. ½ hr",
     "first_hour": 1.6,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "weekday_2": {
@@ -277,6 +295,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $1.07 for 1st hr; $0.55 for sub. ½ hr",
     "first_hour": 1.07,
+    "subsequent_price": 0.55,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.55
    },
    "weekday_2": {
@@ -339,7 +359,8 @@
    "weekday_1": {
     "raw": "12am-5.59pm - $1.07 for 1st hr; $0.32 for sub. 15 mins",
     "first_hour": 1.07,
-    "subsequent_half_hour": 0.32
+    "subsequent_price": 0.32,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "Mon-Thu: 6pm-11.59pm: $2.14 per entry; Fri/Eve of PH: 6pm-2.59am: $2.14 per entry"
@@ -401,12 +422,16 @@
    "weekday_1": {
     "raw": "Mon-Fri: $1.30 for 1st hr; $0.65 for sub. ½ hr",
     "first_hour": 1.3,
+    "subsequent_price": 0.65,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.65
    },
    "weekday_2": null,
    "saturday": {
     "raw": "Sat, Sun / Ph: $1.40 for 1st hr; $0.70 for sub. ½ hr",
     "first_hour": 1.4,
+    "subsequent_price": 0.7,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.7
    },
    "sunday_publicholiday": {
@@ -423,6 +448,8 @@
    "weekday_1": {
     "raw": "Daily: $1.20 for 1st hr or part thereof; $0.80 for sub. ½ hr or part thereof.",
     "first_hour": 1.2,
+    "subsequent_price": 0.8,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.8
    },
    "weekday_2": null,
@@ -481,6 +508,8 @@
    "weekday_1": {
     "raw": "Daily: $1.28 for 1st hr, $0.64 for sub. 30 mins or part thereof.",
     "first_hour": 1.28,
+    "subsequent_price": 0.64,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.64
    },
    "weekday_2": null,
@@ -496,12 +525,14 @@
    "weekday_1": {
     "raw": "12am-11.59pm: $1.20 for 1st hr; $0.32 for sub. 15 mins",
     "first_hour": 1.2,
-    "subsequent_half_hour": 0.32
+    "subsequent_price": 0.32,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "$1.20 for 1st hr; $0.30 for sub. 15 mins",
     "first_hour": 1.2,
-    "subsequent_half_hour": 0.3
+    "subsequent_price": 0.3,
+    "subsequent_minutes": 15
    },
    "saturday": {
     "raw": "Same as wkdays",
@@ -521,6 +552,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $1.04 for 1st hr; $0.53 for sub. ½ hr",
     "first_hour": 1.04,
+    "subsequent_price": 0.53,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.53
    },
    "weekday_2": {
@@ -558,6 +591,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $1.60 for 1st hr; $0.80 for sub. ½ hr",
     "first_hour": 1.6,
+    "subsequent_price": 0.8,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.8
    },
    "weekday_2": {
@@ -580,6 +615,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $1.20 for 1st hr; $0.65 for sub. ½ hr",
     "first_hour": 1.2,
+    "subsequent_price": 0.65,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.65
    },
    "weekday_2": {
@@ -629,16 +666,22 @@
    "weekday_1": {
     "raw": "7am-12am: $1 for 1st hr; $0.60 for sub. ½ hr",
     "first_hour": 1.0,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "weekday_2": {
     "raw": "7am-12am: $1 for 1st hr; $0.60 for sub. ½ hr",
     "first_hour": 1.0,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "saturday": {
     "raw": "7am-11am & 4pm-12am: $1.20 for 1st hr; $0.70 for sub. ½ hr; 11am-4pm: $1.20 for 1st hr; $1 for sub. ½ hr",
     "first_hour": 1.2,
+    "subsequent_price": 0.7,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.7
    },
    "sunday_publicholiday": {
@@ -675,7 +718,8 @@
    "weekday_1": {
     "raw": "7pm-6pm: $2.20 for 1st hr; $1.10 for sub. hr",
     "first_hour": 2.2,
-    "subsequent_half_hour": 1.1
+    "subsequent_price": 1.1,
+    "subsequent_minutes": 60
    },
    "weekday_2": {
     "raw": "Aft 6pm: $2 per entry"
@@ -697,6 +741,8 @@
    "weekday_1": {
     "raw": "6am-6pm: $1.60 for 1st hr; $0.80 for sub. ½ hr",
     "first_hour": 1.6,
+    "subsequent_price": 0.8,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.8
    },
    "weekday_2": {
@@ -746,17 +792,20 @@
    "weekday_1": {
     "raw": "6am-9.59am: $0.54 for 1st hr; $0.16 for sub. 15mins. 10am-5.59pm: $1.07 for 1st hr; $0.27 for sub. 15mins.",
     "first_hour": 0.54,
-    "subsequent_half_hour": 0.16
+    "subsequent_price": 0.16,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "6pm-8.59pm:$1.28 for 1st 30mins; $0.65 for sub. 15mins. 9pm-5.59am: $0.54 for 1st hr; $0.16 for sub. 15mins.",
     "first_hour": 0.54,
-    "subsequent_half_hour": 0.65
+    "subsequent_price": 0.65,
+    "subsequent_minutes": 15
    },
    "saturday": {
     "raw": "6am-9.59am: $0.54 for 1st hr; $0.16 for sub. 15mins. 10am-8.59pm: $1.28 for 1st 30mins; $0.65 for sub. 15mins. 9pm-5.59am: $0.54 for 1st hr; $0.16 for sub. 15mins.",
     "first_hour": 0.54,
-    "subsequent_half_hour": 0.16
+    "subsequent_price": 0.16,
+    "subsequent_minutes": 15
    },
    "sunday_publicholiday": {
     "raw": "Same as Saturday",
@@ -772,7 +821,8 @@
    "weekday_1": {
     "raw": "Daily: 12-11.59pm: $1.50 for 1st hr, $0.40 for sub. 15 mins",
     "first_hour": 1.5,
-    "subsequent_half_hour": 0.4
+    "subsequent_price": 0.4,
+    "subsequent_minutes": 15
    },
    "weekday_2": null,
    "saturday": null,
@@ -787,11 +837,15 @@
    "weekday_1": {
     "raw": "$1.20 for 1st hr or part thereof; $0.70 for sub ½ hr or part thereof.",
     "first_hour": 1.2,
+    "subsequent_price": 0.7,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.7
    },
    "weekday_2": {
     "raw": "$1.20 for 1st hr or part thereof; $0.70 for sub ½ hr or part thereof.",
     "first_hour": 1.2,
+    "subsequent_price": 0.7,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.7
    },
    "saturday": {
@@ -905,7 +959,8 @@
    "weekday_1": {
     "raw": "8am-6pm: $2 for 1st hr; $1.50 for sub. hr",
     "first_hour": 2.0,
-    "subsequent_half_hour": 1.5
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 60
    },
    "weekday_2": {
     "raw": "Aft 6pm: $5.35 per entry"
@@ -928,6 +983,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $1.10 for 1st hr; $0.70 for sub. ½ hr",
     "first_hour": 1.1,
+    "subsequent_price": 0.7,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.7
    },
    "weekday_2": {
@@ -1014,7 +1071,8 @@
    "weekday_1": {
     "raw": "Daily: $1.20 for 1st hr or part thereof, $0.30 for sub. 15 mins or part thereof.",
     "first_hour": 1.2,
-    "subsequent_half_hour": 0.3
+    "subsequent_price": 0.3,
+    "subsequent_minutes": 15
    },
    "weekday_2": null,
    "saturday": {
@@ -1148,6 +1206,8 @@
    "weekday_1": {
     "raw": "6am-6pm: $1 for 1st hr;  $0.40 for sub. ½ hr",
     "first_hour": 1.0,
+    "subsequent_price": 0.4,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.4
    },
    "weekday_2": {
@@ -1156,7 +1216,8 @@
    "saturday": {
     "raw": "6am-10am: $0.50 for 1st hr; $0.40 for sub.15 mins; 10am-6pm: $1.30 for 1st hr; $0.40 for sub. 15 mins; 6pm-2am: $2.10 per entry. Aft 2am: $20 per entry",
     "first_hour": 0.5,
-    "subsequent_half_hour": 0.4
+    "subsequent_price": 0.4,
+    "subsequent_minutes": 15
    },
    "sunday_publicholiday": {
     "raw": "Same as Saturday",
@@ -1172,7 +1233,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $1.20 for 1st hr; $1.40 for sub. hr",
     "first_hour": 1.2,
-    "subsequent_half_hour": 1.4
+    "subsequent_price": 1.4,
+    "subsequent_minutes": 60
    },
    "weekday_2": {
     "raw": "5pm-12am: $2.50 per entry"
@@ -1213,19 +1275,31 @@
   "rates": {
    "weekday_1": {
     "raw": "7am-5pm: $1.60 for 1st hr, $1.00 for next sub  ½ hr",
-    "first_hour": 1.6
+    "first_hour": 1.6,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
+    "subsequent_half_hour": 1.0
    },
    "weekday_2": {
     "raw": "5pm-12am: $3/entry. 12am-7am: $1.60 for 1st hr, $1.00 for next sub ½ hr.",
-    "first_hour": 1.6
+    "first_hour": 1.6,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
+    "subsequent_half_hour": 1.0
    },
    "saturday": {
     "raw": "7am-1pm: $1.60 for 1st hr, $1 for next sub  ½ hr. 1pm-12am: $3 per entry; 12am-7am $1.60 for 1st hr, $1.00 for next sub ½ hr.",
-    "first_hour": 1.6
+    "first_hour": 1.6,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
+    "subsequent_half_hour": 1.0
    },
    "sunday_publicholiday": {
     "raw": "7am-12am: $3 per entry; 12am-7am $1.60 for 1st hr, $1.00 for next sub ½ hr .",
-    "first_hour": 1.6
+    "first_hour": 1.6,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
+    "subsequent_half_hour": 1.0
    }
   }
  },
@@ -1257,6 +1331,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $1 for 1st hr; $0.50 for sub. ½ hr",
     "first_hour": 1.0,
+    "subsequent_price": 0.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.5
    },
    "weekday_2": {
@@ -1278,7 +1354,8 @@
    "weekday_1": {
     "raw": "12am-5:59pm: $1.07 for 1st hr; $0.32 for sub. 15mins",
     "first_hour": 1.07,
-    "subsequent_half_hour": 0.32
+    "subsequent_price": 0.32,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "Mon-Thu: 6pm-11.59pm: $2.14 per entry; Fri & Eve of PH: 6pm-2.59am: $2.14 per entry"
@@ -1421,7 +1498,8 @@
    "weekday_1": {
     "raw": "8am-6pm: $2 for 1st hr; $1.50 for sub. hr",
     "first_hour": 2.0,
-    "subsequent_half_hour": 1.5
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 60
    },
    "weekday_2": {
     "raw": "Aft 6pm: $5.35 per entry"
@@ -1444,6 +1522,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $2.14 for 1st hr; $1.39 for sub. ½ hr",
     "first_hour": 2.14,
+    "subsequent_price": 1.39,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.39
    },
    "weekday_2": {
@@ -1466,6 +1546,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $3.30 for 1st hr; $1.10 for sub.½ hr",
     "first_hour": 3.3,
+    "subsequent_price": 1.1,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.1
    },
    "weekday_2": {
@@ -1488,11 +1570,15 @@
    "weekday_1": {
     "raw": "7am-12am: $3 for 1st hr; $1.50 for sub ½ hr",
     "first_hour": 3.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
     "raw": "Aft 12am: $4 for 1st hr; $2 for sub ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "saturday": {
@@ -1513,7 +1599,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $1.50 for 1st hr; $1 for sub. hr, per day $20)",
     "first_hour": 1.5,
-    "subsequent_half_hour": 1.0
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 60
    },
    "weekday_2": {
     "raw": "Aft 5pm: $3 per entry"
@@ -1536,6 +1623,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $3 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 3.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -1558,6 +1647,8 @@
    "weekday_1": {
     "raw": "6am-5pm: $6 for 1st hr; $3 for sub. ½ hr",
     "first_hour": 6.0,
+    "subsequent_price": 3.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 3.0
    },
    "weekday_2": {
@@ -1622,6 +1713,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $3.30 for 1st hr; $1.10 for sub.½ hr",
     "first_hour": 3.3,
+    "subsequent_price": 1.1,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.1
    },
    "weekday_2": {
@@ -1644,21 +1737,29 @@
    "weekday_1": {
     "raw": "12pm-2pm: $3 for 1st hr; $1 for sub. ½ hr; $2 for 1st hr, $0.50 for sub. ½ hr from 2.01pm to 6.00pm for Mon-Thu",
     "first_hour": 3.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "weekday_2": {
     "raw": "6pm-11.59pm: $3 for 1st hr; $1 for sub. ½ hr; $2 for 1st hr; $0.50 for sub. ½ hr  from 12am-11.59am for Mon-Thu",
     "first_hour": 3.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "saturday": {
     "raw": "6am-11.59pm: $3 for 1st hr; $0.50 for sub. ½ hr, $3 for 1st hr; $0.50 for sub. ½ hr from 12am-1.59am for Fri-Sun/PH",
     "first_hour": 3.0,
+    "subsequent_price": 0.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.5
    },
    "sunday_publicholiday": {
     "raw": "$2 for 1st hr; $0.50 for sub. ½ hr from 2.01am-6am for Fri-Sun/PH",
     "first_hour": 2.0,
+    "subsequent_price": 0.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.5
    }
   }
@@ -1671,6 +1772,8 @@
    "weekday_1": {
     "raw": "8am-6pm: $4 for 1st hr; $2 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "weekday_2": {
@@ -1693,7 +1796,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $3.75 for 1st hr; $2.14 for sub. hr",
     "first_hour": 3.75,
-    "subsequent_half_hour": 2.14
+    "subsequent_price": 2.14,
+    "subsequent_minutes": 60
    },
    "weekday_2": {
     "raw": "Aft 5pm: $4.28 per entry"
@@ -1715,6 +1819,8 @@
    "weekday_1": {
     "raw": "4am-4.59pm: $3.21 for 1st hr; $1.07 for sub. ½ hr",
     "first_hour": 3.21,
+    "subsequent_price": 1.07,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.07
    },
    "weekday_2": {
@@ -1772,6 +1878,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $3.28 for 1st hr; $1.55 for sub. ½ hr",
     "first_hour": 3.28,
+    "subsequent_price": 1.55,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.55
    },
    "weekday_2": {
@@ -1795,6 +1903,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $3.50 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 3.5,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -1882,11 +1992,15 @@
    "weekday_1": {
     "raw": "$3 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 3.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
     "raw": "$3 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 3.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "saturday": {
@@ -1907,7 +2021,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $1.07 for 1st hr; $0.37 for sub. 10mins (Car park at Parco Bugis Junction)",
     "first_hour": 1.07,
-    "subsequent_half_hour": 0.37
+    "subsequent_price": 0.37,
+    "subsequent_minutes": 10
    },
    "weekday_2": {
     "raw": "Mon-Thu: Aft 5pm: $2.50 per entry. Fri: $2.50 for 1st 2hrs; $0.25 for sub. 10 mins"
@@ -1948,6 +2063,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $1.90 for 1st hr; $1.07 for sub. ½ hr",
     "first_hour": 1.9,
+    "subsequent_price": 1.07,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.07
    },
    "weekday_2": {
@@ -1989,6 +2106,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $3.50 for 1st hr; $1.20 for sub. ½ hr",
     "first_hour": 3.5,
+    "subsequent_price": 1.2,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.2
    },
    "weekday_2": {
@@ -2034,7 +2153,8 @@
    "weekday_1": {
     "raw": "7am-7pm: $6 for 1st hr; $1 for sub. hr; (Capped at $26 every 24hrs)",
     "first_hour": 6.0,
-    "subsequent_half_hour": 1.0
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 60
    },
    "weekday_2": {
     "raw": "Aft 7pm: $6 per entry"
@@ -2143,6 +2263,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $5 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 5.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -2165,6 +2287,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $4 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -2209,6 +2333,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $4 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -2251,6 +2377,8 @@
    "weekday_1": {
     "raw": "7am-5pm: Multi Storey Carpark - $2.50 for 1st hr; $1.50 for sub. ½ hr. Hotel Driveway - $6 for 1st hr; $2 for sub. ½ hr.",
     "first_hour": 2.5,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -2272,6 +2400,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $2.60 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 2.6,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -2339,6 +2469,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $5 for 1st hr; $2.50 for sub. ½ hr",
     "first_hour": 5.0,
+    "subsequent_price": 2.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.5
    },
    "weekday_2": {
@@ -2375,6 +2507,8 @@
    "weekday_1": {
     "raw": "8am-6pm: $4 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -2397,6 +2531,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $6 for 1st hr; $2 for sub. ½ hr",
     "first_hour": 6.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "weekday_2": {
@@ -2420,6 +2556,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $4 for 1st hr; $2 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "weekday_2": {
@@ -2467,6 +2605,8 @@
    "weekday_1": {
     "raw": "Daily: $4.50 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 4.5,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": null,
@@ -2482,7 +2622,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $2 for 1st hr; $0.50 for sub. 15mins (Car park at Raffles City Shopping Centre)",
     "first_hour": 2.0,
-    "subsequent_half_hour": 0.5
+    "subsequent_price": 0.5,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "Aft 5pm: $2.50 per entry"
@@ -2523,6 +2664,8 @@
    "weekday_1": {
     "raw": "6am-5pm: $2.40 for 1st hr; $1.20 for sub. ½ hr",
     "first_hour": 2.4,
+    "subsequent_price": 1.2,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.2
    },
    "weekday_2": {
@@ -2544,6 +2687,8 @@
    "weekday_1": {
     "raw": "8.01am-6pm: $4 for 1st hr; $2 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "weekday_2": {
@@ -2566,6 +2711,8 @@
    "weekday_1": {
     "raw": "$2 for 1st hr; $1 for sub. ½ hr",
     "first_hour": 2.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "weekday_2": {
@@ -2611,7 +2758,8 @@
    "weekday_1": {
     "raw": "Mon-Thurs: 12am-5.59pm: $1.07 for 1st hr; $0.32 for sub. 15mins; Fri & Eve of PH: $1.07 for 1st hr; $0.32 for sub. 15mins",
     "first_hour": 1.07,
-    "subsequent_half_hour": 0.32
+    "subsequent_price": 0.32,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "Mon-Thurs: 6pm-11.59pm: $2.14 per entry; Fri & Eve of PH: 6pm-2.59am (the next day): $2.14 per entry"
@@ -2632,6 +2780,8 @@
    "weekday_1": {
     "raw": "From 7am: $2.40 for 1st hr; $1.40 for sub. ½ hr",
     "first_hour": 2.4,
+    "subsequent_price": 1.4,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.4
    },
    "weekday_2": {
@@ -2654,6 +2804,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $3 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 3.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -2662,6 +2814,8 @@
    "saturday": {
     "raw": "7am-12.59pm: $3 for 1st hr; $1.50 for sub. ½ hr.  1pm-10pm: $3 for 1st 2hr; $1.20 for sub. ½ hr.",
     "first_hour": 3.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "sunday_publicholiday": {
@@ -2677,6 +2831,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $2.14 for 1st hr; $1.39 for sub. ½ hr",
     "first_hour": 2.14,
+    "subsequent_price": 1.39,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.39
    },
    "weekday_2": {
@@ -2699,6 +2855,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $3 for 1st hr; $1.93 for sub. ½ hr",
     "first_hour": 3.0,
+    "subsequent_price": 1.93,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.93
    },
    "weekday_2": {
@@ -2721,6 +2879,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $4 for 1st hr; $2 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "weekday_2": {
@@ -2743,6 +2903,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $2.14 for 1st hr; $1.07 for sub. ½ hr.",
     "first_hour": 2.14,
+    "subsequent_price": 1.07,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.07
    },
    "weekday_2": {
@@ -2787,6 +2949,8 @@
    "weekday_1": {
     "raw": "6am-5pm: $2.40 for 1st hr; $1.20 for sub. ½ hr",
     "first_hour": 2.4,
+    "subsequent_price": 1.2,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.2
    },
    "weekday_2": {
@@ -2795,6 +2959,8 @@
    "saturday": {
     "raw": "6am-5pm: $2.60 for 1st hr; $1.40 for sub. ½ hr, Aft 5pm: $3.20 per entry",
     "first_hour": 2.6,
+    "subsequent_price": 1.4,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.4
    },
    "sunday_publicholiday": {
@@ -2810,6 +2976,8 @@
    "weekday_1": {
     "raw": "6am-5pm: $6 for 1st hr; $3 for sub. ½ hr",
     "first_hour": 6.0,
+    "subsequent_price": 3.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 3.0
    },
    "weekday_2": {
@@ -2833,6 +3001,8 @@
    "weekday_1": {
     "raw": "8am-6pm: $4 for 1st hr; $2 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "weekday_2": {
@@ -2855,6 +3025,8 @@
    "weekday_1": {
     "raw": "4am-4.59pm: $3.21 for 1st hr; $1.07 for sub. ½ hr",
     "first_hour": 3.21,
+    "subsequent_price": 1.07,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.07
    },
    "weekday_2": {
@@ -2877,6 +3049,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $3.50 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 3.5,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -2966,11 +3140,15 @@
    "weekday_1": {
     "raw": "$3 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 3.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
     "raw": "$3 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 3.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "saturday": {
@@ -3010,7 +3188,8 @@
    "weekday_1": {
     "raw": "Mon-Thu: 8am-4.59pm: $2.67 for 1st hr; $0.64 for sub. 15 mins",
     "first_hour": 2.67,
-    "subsequent_half_hour": 0.64
+    "subsequent_price": 0.64,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "Mon-Thu: 5pm-11.59pm: $3 per entry. 12am-7.59am $1.07 per hr",
@@ -3020,7 +3199,8 @@
    "saturday": {
     "raw": "Fri/Sat-Sun/PH: 8am-4.59pm: $2.56 for 1st hr; $0.94 for sub. 15 mins. 5-11.59pm: $3.74 per entry. 12am-7.59am $1.07 per hour",
     "first_hour": 2.56,
-    "subsequent_half_hour": 0.94
+    "subsequent_price": 0.94,
+    "subsequent_minutes": 15
    },
    "sunday_publicholiday": {
     "raw": "Same as Saturday",
@@ -3036,6 +3216,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $2.50 for 1st hr; $1.30 for sub. ½ hr",
     "first_hour": 2.5,
+    "subsequent_price": 1.3,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.3
    },
    "weekday_2": {
@@ -3059,6 +3241,8 @@
    "weekday_1": {
     "raw": "7am-4.59pm: $1.93 for 1st hr; $1.28 for sub. ½ hr",
     "first_hour": 1.93,
+    "subsequent_price": 1.28,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.28
    },
    "weekday_2": {
@@ -3071,6 +3255,8 @@
    "sunday_publicholiday": {
     "raw": "Sun: 7am-9.59pm: $1.93 for 1st hr; $1.28 for sub. ½ hr; 10pm-6.59am: $3.38 per entry. PH: $4 per entry (Does not applies if PH falls on Sun)",
     "first_hour": 1.93,
+    "subsequent_price": 1.28,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.28
    }
   }
@@ -3106,6 +3292,8 @@
    "weekday_1": {
     "raw": "6am-6pm: $3.50 for 1st hr; $1.30 for sub. ½ hr",
     "first_hour": 3.5,
+    "subsequent_price": 1.3,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.3
    },
    "weekday_2": {
@@ -3135,6 +3323,8 @@
    "saturday": {
     "raw": "12.01am-12pm, 2.01pm-5pm: $2.57 for 1st hr; $1.61 for sub. ½ hr, 12.01pm-2pm, 5.01pm-7pm: $3.64 for 1st hr; $2.14 for sub. ½ hr, Aft 7pm: $4.28 per entry",
     "first_hour": 2.57,
+    "subsequent_price": 1.61,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.61
    },
    "sunday_publicholiday": {
@@ -3150,7 +3340,10 @@
   "rates": {
    "weekday_1": {
     "raw": "7am-10.59pm:$2 for 1st hr or part thereof; $1.50 per sub. ½ hr or part thereof.",
-    "first_hour": 2.0
+    "first_hour": 2.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
+    "subsequent_half_hour": 1.5
    },
    "weekday_2": {
     "raw": "11pm-6.59am: $2 per ½ hr or part thereof."
@@ -3173,6 +3366,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $2.20 for 1st hr; $1.20 for sub. ½ hr (Car park closed at 1am daily )",
     "first_hour": 2.2,
+    "subsequent_price": 1.2,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.2
    },
    "weekday_2": {
@@ -3195,6 +3390,8 @@
    "weekday_1": {
     "raw": "2am-6pm: $2 for 1st hr; $1 for sub. ½ hr",
     "first_hour": 2.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "weekday_2": {
@@ -3217,6 +3414,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $5 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 5.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -3239,11 +3438,15 @@
    "weekday_1": {
     "raw": "$4 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
     "raw": "$4 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "saturday": {
@@ -3348,6 +3551,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $2.80 for 1st hr; $1.60 for sub. ½ hr",
     "first_hour": 2.8,
+    "subsequent_price": 1.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.6
    },
    "weekday_2": {
@@ -3374,6 +3579,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $5 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 5.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -3396,6 +3603,8 @@
    "weekday_1": {
     "raw": "3am-5.59pm: $2.58 for 1st hr; $1.48 for sub. ½ hr. Daily $2 surcharge from 9am-9pm.  Additional Peak Hr Surcharge of $1.28 from 12pm to 2:30pm daily.",
     "first_hour": 2.58,
+    "subsequent_price": 1.48,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.48
    },
    "weekday_2": {
@@ -3440,7 +3649,8 @@
    "weekday_1": {
     "raw": "Mon-Thu:$1.07 for 1st hr; $0.32 for sub. 15mins.  Fri & Eve of PH: $2.14 for 1st 2 hr; $0.32 for sub. 15mins.",
     "first_hour": 1.07,
-    "subsequent_half_hour": 0.32
+    "subsequent_price": 0.32,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "Mon-Thu: 6pm-11.59pm: $2.14 per entry; Fri & Eve of PH: 6pm-2.59am: $2.14 per entry"
@@ -3461,6 +3671,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $5 for 1st hr; $2.50 for sub. ½ hr",
     "first_hour": 5.0,
+    "subsequent_price": 2.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.5
    },
    "weekday_2": {
@@ -3484,6 +3696,8 @@
    "weekday_1": {
     "raw": "8am-6pm: $4 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -3531,6 +3745,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $6 for 1st hr; $2 for sub. ½ hr",
     "first_hour": 6.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "weekday_2": {
@@ -3554,6 +3770,8 @@
    "weekday_1": {
     "raw": "3.01am-6pm: $2 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 2.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -3577,6 +3795,8 @@
    "weekday_1": {
     "raw": "3.01am-6pm: $2 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 2.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -3600,6 +3820,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $4 for 1st hr; $2 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "weekday_2": {
@@ -3647,6 +3869,8 @@
    "weekday_1": {
     "raw": "8am-8pm: $2.50 for 1st hr; $1.25 for sub. ½ hr",
     "first_hour": 2.5,
+    "subsequent_price": 1.25,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.25
    },
    "weekday_2": {
@@ -3670,11 +3894,16 @@
    "weekday_1": {
     "raw": "7am-6pm: $2 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 2.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
     "raw": "6pm-7am the following day:$2.00 for 1st hr, $1.50 for next subq 1/2hr",
-    "first_hour": 2.0
+    "first_hour": 2.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
+    "subsequent_half_hour": 1.5
    },
    "saturday": {
     "raw": "Same as wkdays",
@@ -3694,6 +3923,8 @@
    "weekday_1": {
     "raw": "6am-5pm: $2.40 for 1st hr; $1.20 for sub. ½ hr",
     "first_hour": 2.4,
+    "subsequent_price": 1.2,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.2
    },
    "weekday_2": {
@@ -3715,6 +3946,8 @@
    "weekday_1": {
     "raw": "8am-5.59pm: $3 for 1st hr; $1.75 for sub. ½ hr",
     "first_hour": 3.0,
+    "subsequent_price": 1.75,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.75
    },
    "weekday_2": {
@@ -3783,12 +4016,15 @@
    "weekday_1": {
     "raw": "7am-5pm: $2 for 1st hr; $1.50 sub. ½ hr",
     "first_hour": 2.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
     "raw": "Aft 5pm: $2 for 1st hr; $1.50 sub. hr",
     "first_hour": 2.0,
-    "subsequent_half_hour": 1.5
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 60
    },
    "saturday": {
     "raw": "Same as wkdays",
@@ -3797,7 +4033,8 @@
    "sunday_publicholiday": {
     "raw": "$2 for 1st hr; $1.50 for sub. hr",
     "first_hour": 2.0,
-    "subsequent_half_hour": 1.5
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 60
    }
   }
  },
@@ -3829,6 +4066,8 @@
    "weekday_1": {
     "raw": "6am-5pm: $2.40 for 1st hr; $1.20 for sub. ½ hr",
     "first_hour": 2.4,
+    "subsequent_price": 1.2,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.2
    },
    "weekday_2": {
@@ -3858,7 +4097,8 @@
    "saturday": {
     "raw": "7am-5.59pm: $2 for 1st hr; $0.50 sub 15 mins. 6pm-11.59am: $1.80 per hr; 12am-6.59am:$0.50 sub 15 mins.",
     "first_hour": 2.0,
-    "subsequent_half_hour": 0.5
+    "subsequent_price": 0.5,
+    "subsequent_minutes": 15
    },
    "sunday_publicholiday": {
     "raw": "7am-11.59pm: $1.80 per hr; 12am-6.59am:$0.50 sub 15 mins.",
@@ -3875,6 +4115,8 @@
    "weekday_1": {
     "raw": "8am-6pm: $3 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 3.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -3898,6 +4140,8 @@
    "weekday_1": {
     "raw": "7am-7pm: $2.50 for 1st hr; $1.20 for sub. ½ hr",
     "first_hour": 2.5,
+    "subsequent_price": 1.2,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.2
    },
    "weekday_2": {
@@ -3920,6 +4164,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $2.40 for 1st hr; $1.20 for sub. ½ hr (Lunch Hr Surcharge of additional $1.07 between 12pm - 2pm)",
     "first_hour": 2.4,
+    "subsequent_price": 1.2,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.2
    },
    "weekday_2": {
@@ -3942,6 +4188,8 @@
    "weekday_1": {
     "raw": "8.01am-6pm: $4 for 1st hr; $2 for sub. ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "weekday_2": {
@@ -4128,6 +4376,8 @@
    "weekday_1": {
     "raw": "Mon-Thu: 7am-7pm: $7 for 1st hr; $1 for sub. ½ hr or part thereof. (Max: $28 per 24 hrs)",
     "first_hour": 7.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "weekday_2": {
@@ -4136,6 +4386,8 @@
    "saturday": {
     "raw": "Fri/Sat-Sun/PH: 7am-7pm: $8 for 1st hr; $2 for sub. ½ hr or part thereof.  Aft 7pm: $8 per entry (Max: $28 per 24 hrs)",
     "first_hour": 8.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "sunday_publicholiday": {
@@ -4152,6 +4404,8 @@
    "weekday_1": {
     "raw": "$2.20 for 1st hr; $1.10 for sub. ½ hr (Car park at Clarke Quay)",
     "first_hour": 2.2,
+    "subsequent_price": 1.1,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.1
    },
    "weekday_2": {
@@ -4346,7 +4600,8 @@
    "weekday_1": {
     "raw": "Daily: $3 for 1st hr; $2 sub. hr or part thereof. 4th hour onwards: $8.00 flat rate (maximum)",
     "first_hour": 3.0,
-    "subsequent_half_hour": 2.0
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 60
    },
    "weekday_2": null,
    "saturday": null,
@@ -4639,7 +4894,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $1.07 for 1st hr; $0.37 for sub. 10mins",
     "first_hour": 1.07,
-    "subsequent_half_hour": 0.37
+    "subsequent_price": 0.37,
+    "subsequent_minutes": 10
    },
    "weekday_2": {
     "raw": "Mon-Thu: Aft 5pm: $2.50 per entry. Fri: $2.50 for 1st 2hrs; $0.37 for sub. 10 mins"
@@ -4764,6 +5020,8 @@
    "weekday_1": {
     "raw": "6am-5pm: $2.00 for 1st hr; $1.00 for sub. ½ hr",
     "first_hour": 2.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "weekday_2": {
@@ -4786,6 +5044,8 @@
    "weekday_1": {
     "raw": "6am-5pm: $2.20 for 1st hr; $1.10 for sub. ½ hr or part thereof",
     "first_hour": 2.2,
+    "subsequent_price": 1.1,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.1
    },
    "weekday_2": {
@@ -4808,7 +5068,8 @@
    "weekday_1": {
     "raw": "8am-5.59am :$2.20 for 1st hr; $0.55 for sub. 15 mins.",
     "first_hour": 2.2,
-    "subsequent_half_hour": 0.55
+    "subsequent_price": 0.55,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "6pm-5.59am: (Valet Parking Only) Valet Charge $4 per entry, Carpark charges: $4 per hr.",
@@ -4876,12 +5137,14 @@
    "weekday_2": {
     "raw": "Aft 5pm: $2.14 for 1st hr; $1.07 for sub. hr (Cap at $5.35)",
     "first_hour": 2.14,
-    "subsequent_half_hour": 1.07
+    "subsequent_price": 1.07,
+    "subsequent_minutes": 60
    },
    "saturday": {
     "raw": "7am-4.59pm: $2.14 for 1st 2hrs; $1.07 for sub. hr; Aft 5pm: $2.14 for 1st hr; $1.07 for sub. hr (Cap at $5.35)",
     "first_hour": 2.14,
-    "subsequent_half_hour": 1.07
+    "subsequent_price": 1.07,
+    "subsequent_minutes": 60
    },
    "sunday_publicholiday": {
     "raw": "$2.68 per entry"
@@ -4919,6 +5182,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $3.30 for 1st hr; $1.10 for sub.½ hr",
     "first_hour": 3.3,
+    "subsequent_price": 1.1,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.1
    },
    "weekday_2": {
@@ -4941,11 +5206,15 @@
    "weekday_1": {
     "raw": "7am-12am: $3 for 1st hr; $1.50 for sub ½ hr",
     "first_hour": 3.0,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
     "raw": "Aft 12am: $4 for 1st hr; $2 for sub ½ hr",
     "first_hour": 4.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "saturday": {
@@ -4966,7 +5235,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $1.50 for 1st hr; $1 for sub. hr, per day $20)",
     "first_hour": 1.5,
-    "subsequent_half_hour": 1.0
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 60
    },
    "weekday_2": {
     "raw": "Aft 5pm: $3 per entry"
@@ -5130,7 +5400,8 @@
    "weekday_1": {
     "raw": "12am-5.59pm: $2.14 for 1st hr; $0.54 for sub. 15mins",
     "first_hour": 2.14,
-    "subsequent_half_hour": 0.54
+    "subsequent_price": 0.54,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "6pm-9.59pm: $2.14 per entry"
@@ -5194,21 +5465,29 @@
    "weekday_1": {
     "raw": "12pm-2pm: $3 for 1st hr; $1 for sub. ½ hr; $2 for 1st hr, $0.50 for sub. ½ hr from 2.01pm to 6.00pm for Mon-Thu",
     "first_hour": 3.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "weekday_2": {
     "raw": "6pm-11.59pm: $3 for 1st hr; $1 for sub. ½ hr; $2 for 1st hr; $0.50 for sub. ½ hr  from 12am-11.59am for Mon-Thu",
     "first_hour": 3.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "saturday": {
     "raw": "6am-11.59pm: $3 for 1st hr; $0.50 for sub. ½ hr, $3 for 1st hr; $0.50 for sub. ½ hr from 12am-1.59am for Fri-Sun/PH",
     "first_hour": 3.0,
+    "subsequent_price": 0.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.5
    },
    "sunday_publicholiday": {
     "raw": "$2 for 1st hr; $0.50 for sub. ½ hr from 2.01am-6am for Fri-Sun/PH",
     "first_hour": 2.0,
+    "subsequent_price": 0.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.5
    }
   }
@@ -5241,6 +5520,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $2 for 1st hr; $1 for sub. ½ hr",
     "first_hour": 2.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "weekday_2": {
@@ -5282,7 +5563,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $3.75 for 1st hr; $2.14 for sub. hr",
     "first_hour": 3.75,
-    "subsequent_half_hour": 2.14
+    "subsequent_price": 2.14,
+    "subsequent_minutes": 60
    },
    "weekday_2": {
     "raw": "Aft 5pm: $4.28 per entry"
@@ -5324,6 +5606,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $3.28 for 1st hr; $1.55 for sub. ½ hr",
     "first_hour": 3.28,
+    "subsequent_price": 1.55,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.55
    },
    "weekday_2": {
@@ -5391,6 +5675,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $1.20 for 1st hr; $0.60 for sub. ½ hr",
     "first_hour": 1.2,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "weekday_2": {
@@ -5503,7 +5789,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $1.07 for 1st hr; $0.37 for sub. 10 mins",
     "first_hour": 1.07,
-    "subsequent_half_hour": 0.37
+    "subsequent_price": 0.37,
+    "subsequent_minutes": 10
    },
    "weekday_2": {
     "raw": "Mon-Thu: Aft 5pm: $2.50 per entry; Fri: $2.50 for 1st 2hrs; $0.25 for sub. 10 mins"
@@ -5544,7 +5831,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $1.07 for 1st hr; $0.37 for sub. 10mins",
     "first_hour": 1.07,
-    "subsequent_half_hour": 0.37
+    "subsequent_price": 0.37,
+    "subsequent_minutes": 10
    },
    "weekday_2": {
     "raw": "Mon-Thu: Aft 5pm: $2.50 per entry. Fri: $2.50 for 1st 2hrs; $0.25 for sub. 10 mins"
@@ -5612,11 +5900,15 @@
    "saturday": {
     "raw": "7am-1pm: $1.05 per ½ hr; 1pm-6pm: $1.20 for 1st hr; $0.60 for sub. ½ hr; 6pm-1am: $2.40 per entry; Aft 1am: $3.10 per hr",
     "first_hour": 1.2,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "sunday_publicholiday": {
     "raw": "7am-6pm: $1.20 for 1st hr; $0.60 for sub. ½ hr; 6pm-1am: $2.40 per entry; Aft 1am: $3.10 per hr",
     "first_hour": 1.2,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    }
   }
@@ -5668,6 +5960,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $1.90 for 1st hr; $1.07 for sub. ½ hr",
     "first_hour": 1.9,
+    "subsequent_price": 1.07,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.07
    },
    "weekday_2": {
@@ -5774,6 +6068,8 @@
    "weekday_1": {
     "raw": "7am-7pm: $7 for 1st hr; $1 for sub.½ hr; (Capped at $26 every 24hrs)",
     "first_hour": 7.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "weekday_2": {
@@ -5782,6 +6078,8 @@
    "saturday": {
     "raw": "Sat, Sun & Eve of PH: 7am-7pm: $8 for 1st hr; $1 for sub. ½ hr; Aft 7pm: $8 per entry",
     "first_hour": 8.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "sunday_publicholiday": {
@@ -5861,6 +6159,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $3.30 for 1st hr; $1.10 for sub.½ hr",
     "first_hour": 3.3,
+    "subsequent_price": 1.1,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.1
    },
    "weekday_2": {
@@ -5883,6 +6183,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $3.30 for 1st hr; $1.10 for sub.½ hr",
     "first_hour": 3.3,
+    "subsequent_price": 1.1,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.1
    },
    "weekday_2": {
@@ -5905,6 +6207,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $4.28 for 1st hr; $1.605 for sub. ½ hr",
     "first_hour": 4.28,
+    "subsequent_price": 1.605,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.605
    },
    "weekday_2": {
@@ -6114,6 +6418,8 @@
    "weekday_1": {
     "raw": "7am-7pm: $2.50 for 1st hr; $1.25 for sub. ½ hr",
     "first_hour": 2.5,
+    "subsequent_price": 1.25,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.25
    },
    "weekday_2": {
@@ -6136,6 +6442,8 @@
    "weekday_1": {
     "raw": "7am-5pm: Multi Storey Carpark - $2.50 for 1st hr; $1.50 for sub. ½ hr. Hotel Driveway - $6 for 1st hr; $2 for sub. ½ hr.",
     "first_hour": 2.5,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -6177,6 +6485,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $2.60 for 1st hr; $1.50 for sub. ½ hr",
     "first_hour": 2.6,
+    "subsequent_price": 1.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.5
    },
    "weekday_2": {
@@ -6280,7 +6590,8 @@
    "weekday_1": {
     "raw": "8am-5.59pm: $2.20 for 1st hr; $0.55 for sub. 15mins",
     "first_hour": 2.2,
-    "subsequent_half_hour": 0.55
+    "subsequent_price": 0.55,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "6pm-7.59am: $3 per entry"
@@ -6341,6 +6652,8 @@
    "weekday_1": {
     "raw": "Mon-Thu: 7am-7pm: $7 for 1st hr; $1 for sub. ½ hr or part thereof. (Max: $28 per 24 hrs)",
     "first_hour": 7.0,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "weekday_2": {
@@ -6349,6 +6662,8 @@
    "saturday": {
     "raw": "Fri/Sat-Sun/PH: 7am-7pm: $8 for 1st hr; $2 for sub. ½ hr or part thereof.  Aft 7pm: $8 per entry (Max: $28 per 24 hrs)",
     "first_hour": 8.0,
+    "subsequent_price": 2.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 2.0
    },
    "sunday_publicholiday": {
@@ -6365,6 +6680,8 @@
    "weekday_1": {
     "raw": "6am-6pm: $1.50 for 1st hr or part thereof; $0.50 for sub. ½ hr or part thereof.",
     "first_hour": 1.5,
+    "subsequent_price": 0.5,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.5
    },
    "weekday_2": {
@@ -6426,6 +6743,8 @@
    "weekday_1": {
     "raw": "Daily: $1.50 for 1st hr; $0.80 for sub. ½ hr",
     "first_hour": 1.5,
+    "subsequent_price": 0.8,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.8
    },
    "weekday_2": null,
@@ -6646,6 +6965,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $2.20 for 1st hr; $1.10 for sub. ½ hr (excluding PH)",
     "first_hour": 2.2,
+    "subsequent_price": 1.1,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.1
    },
    "weekday_2": {
@@ -6672,7 +6993,8 @@
    "weekday_1": {
     "raw": "Daily: $4.50 for 1st hr; $3 for sub. hr",
     "first_hour": 4.5,
-    "subsequent_half_hour": 3.0
+    "subsequent_price": 3.0,
+    "subsequent_minutes": 60
    },
    "weekday_2": null,
    "saturday": null,
@@ -6687,7 +7009,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $2 for 1st hr; $0.50 for sub. 15mins (Car park at Raffles City Shopping Centre)",
     "first_hour": 2.0,
-    "subsequent_half_hour": 0.5
+    "subsequent_price": 0.5,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "Aft 5pm: $2.50 per entry"
@@ -6728,6 +7051,8 @@
    "weekday_1": {
     "raw": "6am-5pm: $2.40 for 1st hr; $1.20 for sub. ½ hr",
     "first_hour": 2.4,
+    "subsequent_price": 1.2,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.2
    },
    "weekday_2": {
@@ -6750,6 +7075,8 @@
    "weekday_1": {
     "raw": "7am-5pm: $2.14 for 1st hr; $1.07 for sub. ½ hr",
     "first_hour": 2.14,
+    "subsequent_price": 1.07,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.07
    },
    "weekday_2": {
@@ -6817,7 +7144,8 @@
    "weekday_1": {
     "raw": "8am-5pm: $2.00 for 1st hr; $1 for sub. hr",
     "first_hour": 2.0,
-    "subsequent_half_hour": 1.0
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 60
    },
    "weekday_2": {
     "raw": "Aft 5pm: $3 per entry"
@@ -6825,7 +7153,8 @@
    "saturday": {
     "raw": "8am-1pm: $2.00 for 1st hr; $1 for sub. hr; Aft 11pm: $3 per entry",
     "first_hour": 2.0,
-    "subsequent_half_hour": 1.0
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 60
    },
    "sunday_publicholiday": {
     "raw": "$3 per entry"
@@ -6860,6 +7189,8 @@
    "weekday_1": {
     "raw": "7am-6pm: $1.20 for 1st hr; $0.60 for sub. ½ hr",
     "first_hour": 1.2,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "weekday_2": {
@@ -6870,6 +7201,8 @@
    "saturday": {
     "raw": "7am-6pm: $1.40 for 1st hr; $0.70 for sub. ½ hr; 6.01pm-4am: $3.50 per entry; Aft 4am: $2.50 per hr",
     "first_hour": 1.4,
+    "subsequent_price": 0.7,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.7
    },
    "sunday_publicholiday": {
@@ -7117,7 +7450,8 @@
    "weekday_1": {
     "raw": "$1.25 for 1st hr; $0.65 for sub. hr",
     "first_hour": 1.25,
-    "subsequent_half_hour": 0.65
+    "subsequent_price": 0.65,
+    "subsequent_minutes": 60
    },
    "weekday_2": null,
    "saturday": {
@@ -7180,7 +7514,8 @@
    "weekday_1": {
     "raw": "12am-5.59pm: $1.07 for 1st hr; $0.32 for sub. 15 mins.",
     "first_hour": 1.07,
-    "subsequent_half_hour": 0.32
+    "subsequent_price": 0.32,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "Mon-Thurs, 6pm-11.59pm: $2.14 per entry. Fri & Eve of PH, 6pm-2.59am: $2.14 per entry."
@@ -7258,6 +7593,8 @@
    "weekday_1": {
     "raw": "8am-10pm: $1.53 for 1st hr; $1.53 for sub. ½ hr",
     "first_hour": 1.53,
+    "subsequent_price": 1.53,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.53
    },
    "weekday_2": {
@@ -7305,11 +7642,15 @@
    "weekday_1": {
     "raw": "12am-11.59pm:$1.30 for 1st hr, $0.65 for sub. 30 mins or part thereof.",
     "first_hour": 1.3,
+    "subsequent_price": 0.65,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.65
    },
    "weekday_2": {
     "raw": "$1.30 for 1st hr, $0.65 for sub. 30 mins or part thereof.",
     "first_hour": 1.3,
+    "subsequent_price": 0.65,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.65
    },
    "saturday": {
@@ -7318,6 +7659,8 @@
    "sunday_publicholiday": {
     "raw": "Sun:12am-11.59pm: $2.14 for 1st hr, $1.07 for sub. 30 mins or part thereof.",
     "first_hour": 2.14,
+    "subsequent_price": 1.07,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.07
    }
   }
@@ -7330,11 +7673,15 @@
    "weekday_1": {
     "raw": "$1.50 for 1st hr; $0.80 for sub. ½ hr",
     "first_hour": 1.5,
+    "subsequent_price": 0.8,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.8
    },
    "weekday_2": {
     "raw": "$1.50 for 1st hr; $0.80 for sub. ½ hr",
     "first_hour": 1.5,
+    "subsequent_price": 0.8,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.8
    },
    "saturday": {
@@ -7369,6 +7716,8 @@
    "weekday_1": {
     "raw": "Daily: $1.50 for 1st hr; $0.80 for sub. ½ hr",
     "first_hour": 1.5,
+    "subsequent_price": 0.8,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.8
    },
    "weekday_2": null,
@@ -7384,16 +7733,22 @@
    "weekday_1": {
     "raw": "$1.25 for 1st hr; $1.00 for sub. ½ hr",
     "first_hour": 1.25,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "weekday_2": {
     "raw": "$1.25 for 1st hr; $1.00 for sub. ½ hr",
     "first_hour": 1.25,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "saturday": {
     "raw": "$1.50 for 1st hr; $1.00 for sub. ½ hr",
     "first_hour": 1.5,
+    "subsequent_price": 1.0,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 1.0
    },
    "sunday_publicholiday": {
@@ -7416,6 +7771,8 @@
    "saturday": {
     "raw": "6am-5pm: $1.10 for 1st hr or part thereof; $0.60 for sub. ½ hr or part thereof; 5pm-6am: $2.50 per entry.",
     "first_hour": 1.1,
+    "subsequent_price": 0.6,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.6
    },
    "sunday_publicholiday": {
@@ -7431,7 +7788,8 @@
    "weekday_1": {
     "raw": "Daily: $1.30 for 1st hr; $0.50 for sub. 15 mins",
     "first_hour": 1.3,
-    "subsequent_half_hour": 0.5
+    "subsequent_price": 0.5,
+    "subsequent_minutes": 15
    },
    "weekday_2": {
     "raw": "6pm - 11.59pm: $2.50 per entry"
@@ -7454,6 +7812,8 @@
    "weekday_1": {
     "raw": "Daily: $1.18 for 1st hr; $0.64 for sub. ½ hr or part thereof.",
     "first_hour": 1.18,
+    "subsequent_price": 0.64,
+    "subsequent_minutes": 30,
     "subsequent_half_hour": 0.64
    },
    "weekday_2": null,
