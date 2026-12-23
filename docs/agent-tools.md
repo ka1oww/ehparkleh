@@ -34,7 +34,7 @@ Both return the same facts for a car park: lots, forecast, prices, EV charging, 
 - **Prices are the operator's own words**, with weekday, second weekday (usually evening), Saturday and Sunday prices kept apart. Where there are two weekday prices, `price.weekday_at_arrival` is the one that applies at the arrival time; it is null at weekends, on public holidays and where the hours are not known. A price known to be old names its year, such as "(2018 price)".
 - **Season parking.** `price.season_only` is true where HDB lists no short-term parking, and the summary says "Season parking only".
 
-A town's name alone can land on a park or a road: OneMap reads "Bishan" as Bishan-Ang Mo Kio Park, 2 km from the town centre. The tool asks for a landmark such as "Bishan MRT Station", and every answer names the place it searched.
+A town's name alone can land on a park or a road: OneMap lists "Bishan" first as Bishan-Ang Mo Kio Park, 2 km from the town centre. The backend therefore searches a plain town name as its MRT station (`PLAIN_NAME_SEARCH` in `main.py`), so "Bishan" means the town centre. For anything else the tool asks for a landmark such as "Junction 8", and every answer names the place it searched.
 
 ## Connect an assistant
 
