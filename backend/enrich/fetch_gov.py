@@ -33,6 +33,9 @@ from pathlib import Path
 
 import httpx
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from prices import next_block  # noqa: E402
+
 # --------------------------------------------------------------------------- #
 # Config
 # --------------------------------------------------------------------------- #
@@ -195,13 +198,15 @@ def parse_rate_field(raw: str) -> dict | None:
         out["same_as"] = text
         return out
 
-    # First-hour / subsequent-half-hour tiered structure.
+    # First hour, then a price for each following half hour, 15 minutes, etc.
     m_first = re.search(r"" + _MONEY + r"\s*(?:for|/)?\s*(?:1st|first)\s*(?:hr|hour)", low)
-    m_sub = re.search(r"" + _MONEY + r"\s*(?:for)?\s*sub", low)
     if m_first:
         out["first_hour"] = float(m_first.group(1))
-        if m_sub:
-            out["subsequent_half_hour"] = float(m_sub.group(1))
+        after = next_block(text)
+        if after and after[1]:
+            out["subsequent_price"], out["subsequent_minutes"] = after
+            if after[1] == 30:
+                out["subsequent_half_hour"] = after[0]
         return out
 
     # Per-minute rate, e.g. "$0.018 /min".

@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -296,7 +297,25 @@ def test_detail_text_says_recent_and_no_price_honestly():
 
 def test_price_line_says_season_parking_only():
     rate = {"known": False, "season_only": True, "summary": "Season parking only"}
-    assert tg.price_line(card("PP3", 12, 90, rate=rate, free_parking_info="NO")) == "Season parking only"
+    assert tg.price_line(card("PP3", 12, 90, rate=rate, free_parking_info="NO"), NOW) == "Season parking only"
+
+
+def test_price_line_leads_with_the_price_on_arrival():
+    rate = main.resolve_rate(
+        {"rates": {
+            "weekday_1": {"raw": "12am-5.59pm - $1.07 for 1st hr; $0.32 for sub. 15 mins", "first_hour": 1.07},
+            "weekday_2": {"raw": "6pm-11.59pm: $2.14 per entry"},
+        }}
+    ).model_dump()
+    mall = card("M1", 12, 90, rate=rate, free_parking_info=None)
+    both = "12am-5.59pm: $1.07 first hour, then $0.32 per 15 min; 6pm-11.59pm: $2.14 per entry (weekday)"
+
+    def at(day, hour):
+        return tg.price_line(mall, datetime(2026, 12, day, hour, 40, tzinfo=tg.SGT).timestamp())
+
+    assert at(23, 17) == f"$1.07 first hr at 5.40pm\n{both}"
+    assert at(23, 18) == f"$2.14 per entry at 6.40pm\n{both}"
+    assert at(26, 18) == both  # Saturday: neither weekday price is claimed
 
 
 # ---------------------------------------------------------------------------

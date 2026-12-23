@@ -23,6 +23,7 @@ import agent_tools
 import arrival_forecast
 import forecast_core
 import maps_links
+import prices
 import telegram_bot as tg
 import voice_notes
 import trip_watch
@@ -312,8 +313,17 @@ class ResolvedRate(BaseModel):
     # The year of a price known to be old; its text says so too.
     as_of: Optional[int] = None
     first_hour: Optional[float] = None
+    # Only a price per half hour; subsequent_price and _minutes hold any step.
     subsequent_half_hour: Optional[float] = None
+    subsequent_price: Optional[float] = None
+    subsequent_minutes: Optional[int] = None
+    # Where a carpark has a second weekday price (usually the evening one), the
+    # one in force now, in a few words, and what its first hour costs. Null with
+    # one weekday price, at a weekend or public holiday, or when no hours are given.
+    now: Optional[str] = None
+    now_first_hour: Optional[float] = None
     weekday_raw: Optional[str] = None
+    weekday_other_raw: Optional[str] = None
     saturday_raw: Optional[str] = None
     sunday_ph_raw: Optional[str] = None
 
@@ -500,8 +510,11 @@ def merges_with_served(
 SEASON_ONLY_SUMMARY = "Season parking only"
 
 
-def resolve_rate(rates: Optional[dict], season_only: bool = False) -> ResolvedRate:
-    """Turn a parsed LTA-style rates blob into a ResolvedRate.
+def resolve_rate(
+    rates: Optional[dict], season_only: bool = False, at: Optional[datetime] = None
+) -> ResolvedRate:
+    """Turn a parsed LTA-style rates blob into a ResolvedRate, for the time `at`
+    (Singapore time; now when omitted).
 
     Returns an "unknown" rate (known=False) when there is nothing usable,
     so callers never see a fabricated price. With no price, a carpark HDB lists
@@ -527,15 +540,18 @@ def resolve_rate(rates: Optional[dict], season_only: bool = False) -> ResolvedRa
 
     first_hour = weekday.get("first_hour")
     sub_half = weekday.get("subsequent_half_hour")
+    sub_price = weekday.get("subsequent_price", sub_half)
+    sub_minutes = weekday.get("subsequent_minutes", 30 if sub_half is not None else None)
     weekday_raw = weekday.get("raw")
+    other = inner.get("weekday_2") if isinstance(inner.get("weekday_2"), dict) else {}
+    both = prices.weekday_prices(weekday_raw, other.get("raw"), saturday.get("raw"))
+    in_force = both.at(at or datetime.fromtimestamp(time.time(), arrival_forecast.SGT)) if both else None
     as_of = rates.get("as_of")
 
     summary = "unknown"
-    if isinstance(first_hour, (int, float)) and isinstance(sub_half, (int, float)):
-        summary = (
-            f"${first_hour:.2f} first hour, "
-            f"then ${sub_half:.2f} per 1/2 hour (weekday)"
-        )
+    if both or (isinstance(first_hour, (int, float)) and isinstance(sub_price, (int, float))):
+        one = prices.Price(first=first_hour, block=sub_price, minutes=sub_minutes)
+        summary = f"{both or prices.sentence(one)} (weekday)"
         if as_of:
             summary += f" ({as_of} price)"
     elif weekday_raw:
@@ -552,7 +568,12 @@ def resolve_rate(rates: Optional[dict], season_only: bool = False) -> ResolvedRa
         as_of=as_of,
         first_hour=first_hour if isinstance(first_hour, (int, float)) else None,
         subsequent_half_hour=sub_half if isinstance(sub_half, (int, float)) else None,
+        subsequent_price=sub_price if isinstance(sub_price, (int, float)) else None,
+        subsequent_minutes=sub_minutes,
+        now=prices.short(in_force) if in_force else None,
+        now_first_hour=in_force.price.one_hour if in_force else None,
         weekday_raw=weekday_raw,
+        weekday_other_raw=other.get("raw") if both else None,
         saturday_raw=saturday.get("raw"),
         sunday_ph_raw=sunday.get("raw"),
     )
@@ -1697,7 +1718,7 @@ async def suggestions(q: str = Query(...)):
         return []
     try:
         async with httpx.AsyncClient() as client:
-            resp = await onemap_search(client, q)
+            resp = await search_place(client, q)
         resp.raise_for_status()
         data = resp.json()
     except OneMapUnavailable as exc:
@@ -1737,15 +1758,64 @@ def _place_words(text) -> str:
 
 def _place_match_tier(query_words: str, result: dict) -> int:
     """How well a OneMap result names the searched place: 0 when its SEARCHVAL
-    or BUILDING is the query itself, 1 when one of them holds the query as
-    whole words, 2 otherwise. OneMap writes "NIL" for a missing BUILDING."""
-    names = [_place_words(result.get("SEARCHVAL")), _place_words(result.get("BUILDING"))]
+    or BUILDING (or the TOWN search_place() found it for) is the query itself, 1
+    when one of them holds the query as whole words, 2 otherwise. OneMap writes
+    "NIL" for a missing BUILDING."""
+    names = [_place_words(result.get(key)) for key in ("TOWN", "SEARCHVAL", "BUILDING")]
     names = [name for name in names if name and name != "NIL"]
     if query_words in names:
         return 0
     if any(f" {query_words} " in f" {name} " for name in names):
         return 1
     return 2
+
+
+# A plain town name means the town centre, but OneMap lists a town's places by
+# name, so its first can be 2 km away: "Bishan" was Bishan-Ang Mo Kio Park. These
+# are searched as their MRT station, which stands in the centre. Towns without a
+# station of their own name keep the plain search.
+PLAIN_NAME_SEARCH = {
+    town: f"{town} MRT STATION"
+    for town in (
+        "ANG MO KIO", "BEDOK", "BISHAN", "BOON LAY", "BUKIT BATOK", "BUKIT PANJANG",
+        "CHOA CHU KANG", "CLEMENTI", "HOUGANG", "JURONG EAST", "KALLANG", "MARINE PARADE",
+        "NOVENA", "ORCHARD", "PASIR RIS", "PUNGGOL", "QUEENSTOWN", "SEMBAWANG", "SENGKANG",
+        "SERANGOON", "SIMEI", "TAMPINES", "TIONG BAHRU", "TOA PAYOH", "WOODLANDS", "YISHUN",
+    )
+} | {
+    "BUKIT MERAH": "BUKIT MERAH BUS INTERCHANGE",
+    # Not a town, but the same slip: the plain search finds a condominium.
+    "BISHAN PARK": "BISHAN ANG MO KIO PARK",
+}
+
+
+async def search_place(client: httpx.AsyncClient, q: str) -> httpx.Response:
+    """onemap_search(), with a plain town name's centre put first. A failed
+    centre search leaves the plain answer as it was."""
+    centre = PLAIN_NAME_SEARCH.get(_place_words(q))
+    if centre is None:
+        return await onemap_search(client, q)
+    resp, found = await asyncio.gather(
+        onemap_search(client, q), onemap_search(client, centre), return_exceptions=True
+    )
+    if isinstance(resp, BaseException):
+        raise resp
+    try:
+        body, results = resp.json(), found.json()["results"]
+        first = next(
+            r for r in results
+            if centre in _place_words(r.get("SEARCHVAL")) or centre in _place_words(r.get("ADDRESS"))
+        )
+        others = [r for r in body["results"] if r.get("ADDRESS") != first["ADDRESS"]]
+    except (AttributeError, KeyError, StopIteration, TypeError, ValueError):
+        logger.warning("town_centre result=unavailable")
+        return resp
+    # Named as asked, so best_place_match() takes it as the exact match.
+    return httpx.Response(
+        resp.status_code,
+        json={**body, "results": [{**first, "TOWN": _place_words(q)}, *others]},
+        request=httpx.Request("GET", ONEMAP_SEARCH_URL),
+    )
 
 
 def best_place_match(q: str, usable: list[tuple[dict, GeocodeResult]]) -> GeocodeResult:
@@ -1766,7 +1836,7 @@ def best_place_match(q: str, usable: list[tuple[dict, GeocodeResult]]) -> Geocod
 async def geocode(q: str = Query(...)):
     try:
         async with httpx.AsyncClient() as client:
-            resp = await onemap_search(client, q)
+            resp = await search_place(client, q)
         resp.raise_for_status()
         data = resp.json()
     except OneMapUnavailable as exc:
@@ -2370,7 +2440,7 @@ def _onemap_title(raw: dict, fallback: str) -> str:
 async def _telegram_find_place(text: str, is_postcode: bool) -> Optional[tg.Spot]:
     """The bot's place search: the website's OneMap search and its best match."""
     try:
-        resp = await onemap_search(_active_upstream_client(), text)
+        resp = await search_place(_active_upstream_client(), text)
         resp.raise_for_status()
         data = resp.json()
     except Exception as exc:

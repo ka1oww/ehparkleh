@@ -111,9 +111,8 @@ describe('shortPrice', () => {
       shortPrice(
         hdb({
           known: true,
-          summary: '$1.07 first hour, then $0.32 per 1/2 hour (weekday)',
+          summary: '$1.07 first hour, then $0.32 per 15 min (weekday)',
           first_hour: 1.07,
-          subsequent_half_hour: 0.32,
         }),
       ),
     ).toBe('$1.07 first hr')
@@ -122,6 +121,18 @@ describe('shortPrice', () => {
   it('says Free for a zero price instead of $0.00', () => {
     expect(shortPrice(hdb({ known: true, subsequent_half_hour: 0 }))).toBe('Free')
     expect(shortPrice(hdb({ known: true, first_hour: 0 }))).toBe('Free first hr')
+  })
+
+  it('gives the price in force now where there are two weekday prices', () => {
+    const evening = { known: true, first_hour: 1.07, now: '$2.14 per entry', now_first_hour: 2.14 }
+    expect(shortPrice(hdb(evening))).toBe('$2.14 per entry')
+    expect(shortPrice(hdb({ ...evening, as_of: 2018 }))).toBe('$2.14 per entry (2018)')
+    expect(priceValue(hdb(evening))).toBe(2.14)
+  })
+
+  it('keeps to the daytime price when neither is known to apply', () => {
+    const weekend = { known: true, summary: '7am-6pm: $3 per hr; Aft 6pm: $1.20 per hr (weekday)', now: null }
+    expect(shortPrice(hdb({ ...weekend, weekday_raw: '7am-6pm: $3 per hr' }))).toBe('7am-6pm: $3 per hr')
   })
 
   it('falls back to the summary when a known rate carries no number', () => {

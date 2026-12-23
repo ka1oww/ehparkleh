@@ -97,8 +97,26 @@ async def test_no_feed_at_all_is_no_count_not_zero(world):
 
 def test_price_says_season_parking_only():
     card = {"rate": main.resolve_rate(None, season_only=True).model_dump(), "free_parking_info": "NO"}
-    price = agent_tools._price(card, None)
+    price = agent_tools._price(card, 0.0)
     assert (price.known, price.season_only, price.summary) == (False, True, "Season parking only.")
+
+
+@pytest.mark.parametrize(
+    "arrive_at, applies",
+    [
+        ("2026-12-23T17:30:00+08:00", "12am-5.59pm: $1.07 for 1st hr; $0.32 for sub. 15 mins"),
+        ("2026-12-23T18:30:00+08:00", "Mon-Thu: 6pm-11.59pm: $2.14 per entry"),
+        ("2026-12-26T18:30:00+08:00", None),  # a Saturday
+    ],
+)
+async def test_the_price_that_applies_on_arrival(world, arrive_at, applies):
+    async with main.lifespan(main.app), world.client() as client:
+        result = await client.call_tool("carpark_details", {"carpark_id": "GOOG_00436", "arrive_at": arrive_at})
+    price = result.structured_content["carpark"]["price"]
+    assert price["weekday"] == "12am-5.59pm - $1.07 for 1st hr; $0.32 for sub. 15 mins"
+    assert price["weekday_other_hours"].startswith("Mon-Thu: 6pm-11.59pm: $2.14 per entry")
+    assert price["weekday_at_arrival"] == applies
+    assert ("On arrival at" in price["summary"]) is (applies is not None)
 
 
 async def test_a_mall_known_only_from_the_live_feed_has_details(world):
