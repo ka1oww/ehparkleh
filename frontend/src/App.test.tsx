@@ -1641,6 +1641,29 @@ describe('App arrival forecast', () => {
     expect(lineFor('Carpark 2')).toBeNull()
   })
 
+  it('moves a carpark that may be nearly full below one close by, and the map numbers follow', async () => {
+    stubPhone()
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    backend([live('near', 'Near block', 70, 24), live('next', 'Next block', 78, 293)], async (url) => {
+      await held
+      return answer({ near: 4, next: 284 })(url)
+    })
+    const { container } = render(<App />)
+    await screen.findByText('Near block')
+    const ids = () =>
+      Array.from(container.querySelectorAll('[data-entry-id]')).map((el) => el.getAttribute('data-entry-id'))
+    const ranks = () => (lastMapProps() as unknown as { ranks: Record<string, number> }).ranks
+
+    // The live counts alone: both have room, so the nearest is first.
+    expect(ids()).toEqual(['near', 'next'])
+    expect(ranks()).toEqual({ near: 1, next: 2 })
+
+    await act(async () => release())
+    await vi.waitFor(() => expect(ids()).toEqual(['next', 'near']))
+    expect(ranks()).toEqual({ next: 1, near: 2 })
+  })
+
   it('shows no line for a carpark the backend has no forecast for', async () => {
     stubPhone()
     backend([live('cp-1', 'Carpark 1', 120, 62), live('cp-3', 'Carpark 3', 150, 30)], answer({ 'cp-1': 55 }))
