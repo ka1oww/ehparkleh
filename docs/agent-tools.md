@@ -10,7 +10,7 @@ It is public. There is no login, no key and nothing to install. The code is [`ba
 
 ## The two tools
 
-**`find_carparks`** takes a place, an address or a postcode, or a latitude and longitude. It returns up to 10 car parks (5 unless asked), best bet first.
+**`find_carparks`** takes a place, an address or a postcode, or a latitude and longitude. It returns up to 10 car parks (5 unless asked), best bet first by the live count alone: unlike the app, it does not move a nearly full car park down, so its first car park can differ ([the app's order](arrival-forecast.md#the-order-of-the-list)).
 
 | Optional input | Meaning |
 |---|---|
