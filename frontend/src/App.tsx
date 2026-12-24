@@ -21,7 +21,7 @@ import { InstallLink, InstallPrompt } from '@/components/InstallPrompt'
 import { readInstallPromptShown } from './useInstallPrompt'
 import { activeFilterLabel } from './filterLabel'
 import { noPriceText, priceValue } from './pricing'
-import { compareBestBet } from './bestBet'
+import { sortBestBet } from './bestBet'
 import { estimateArrival } from './arrival'
 import { fetchForecasts, type ForecastRequest } from './forecast'
 import { TripPanel } from '@/components/TripPanel'
@@ -967,12 +967,13 @@ export default function App() {
 
   const sortedParking = useMemo(
     () =>
-      [...allParking].sort((a, b) => {
-        if (sort === 'best') return compareBestBet(a, b)
-        if (sort === 'availability') return availValue(b) - availValue(a)
-        if (sort === 'price') return priceValue(a) - priceValue(b)
-        return a.distance_m - b.distance_m
-      }),
+      sort === 'best'
+        ? sortBestBet(allParking)
+        : [...allParking].sort((a, b) => {
+            if (sort === 'availability') return availValue(b) - availValue(a)
+            if (sort === 'price') return priceValue(a) - priceValue(b)
+            return a.distance_m - b.distance_m
+          }),
     [allParking, sort],
   )
 

@@ -18,6 +18,31 @@ No line is shown when:
 - the estimated trip is more than 100 minutes, so the rounded arrival stays inside the two-hour limit from the latest live snapshot;
 - the backend, the model or the feed history is unavailable, or the answer does not come back within 30 seconds.
 
+## The order of the list
+
+"Best bet first" (`frontend/src/bestBet.ts`) lists carparks with lots free, then ones with no live count, then FULL ones, each nearest first. Among those with lots free, a carpark moves down when it is **nearly full** now, or may be on arrival, and another one **close by** has **plenty** of lots. It goes just below the nearest such carpark. With none, the nearest still comes first.
+
+| Word | Meaning |
+|---|---|
+| Nearly full | 5 lots or fewer, or 10 or fewer in a carpark of 100 lots or more. Either the live count or the forecast is enough. |
+| Close by | At most 150 m further from the searched place. |
+| Plenty | 20 lots or more now, and in the forecast when there is one. |
+
+With no forecast, or one that is malformed or past, only the live count is used. The forecast can be wrong, so it only changes the order inside the group with lots free: a carpark with no data, or one that is FULL, never moves above one with room.
+
+The levels come from 1,770 carparks on the 44 evenings from 1 November to 14 December 2026, with the lower of the live count and the forecast compared with the lots really there 30 and 60 minutes later:
+
+| Lots | Chance of 2 or fewer on arrival, under 100 lots | 100 lots or more |
+|---|---|---|
+| 3 to 5 | 24 % | 38 % |
+| 6 to 10 | 7 % | 23 % |
+| 11 to 15 | 2 % | 7 % |
+| 20 to 29 | 0.4 % | 1.4 % |
+
+They were then checked on the nine evenings from 15 to 23 December, which neither the model nor the choice of levels had seen: 400 places, 43,200 lists. The first carpark changed in 1.8 % of them. Where it did, the old first choice had 2 lots or fewer on arrival 52 % of the time, and the new one 0.4 %, for a median 60 m more. About one in three of the carparks moved down still had more than 5 lots.
+
+The forecasts arrive a moment after the live counts, so the list can reorder once then. That happened in 2.6 % of the lists, and moved the first carpark in 0.25 %. The list does not reorder by itself later, when a forecast's time passes.
+
 ## Arrival time, version 1
 
 `frontend/src/arrival.ts`: 5 minutes to set off and find the entrance, plus 2.6 minutes for every kilometre of straight-line distance (roads run about 1.3 times the straight line, at about 30 km/h in town), rounded up to the next 5 minutes. The distance is from the driver's last **Near me** fix when there is one, otherwise from the searched place. The app does not track location: it uses the one fix the driver asked for. [Trip mode](trip-mode.md) estimates a trip's arrival the same way, once, at Go. A live arrival time from the driver's position during a trip is a later step.
